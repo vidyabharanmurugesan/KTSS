@@ -1,6 +1,7 @@
 import React from 'react';
 import {Moon, RotateCcw, Sun} from 'lucide-react';
 import {PageRoute} from '../types';
+import {BrandLogoMark} from './BrandLogo';
 
 interface FooterProps {
   onNavigate: (page: PageRoute) => void;
@@ -20,9 +21,12 @@ export const Footer: React.FC<FooterProps> = ({
       <div className="mx-auto max-w-6xl px-6 py-14">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
-            <p className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-              KAINO TECH SOFTWARE SOLUTION
-            </p>
+            <div className="flex items-center gap-3">
+              <BrandLogoMark sizeClass="h-9 w-9" />
+              <p className="font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                KAINO TECH SOFTWARE SOLUTION
+              </p>
+            </div>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
               Engineering reliable enterprise software, cloud infrastructure, and
               modular SaaS products built for modern technology and operations teams.

@@ -3,18 +3,42 @@
 
 @layer base {
   :root {
-    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-display: 'Manrope', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Public Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    line-height: 1.6;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  h1 {
+    letter-spacing: -0.028em;
+  }
+
+  h2 {
+    letter-spacing: -0.022em;
+  }
+
+  h3, h4 {
+    letter-spacing: -0.015em;
+  }
+
+  .dark body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   .font-mono-num {
@@ -34,4 +58,196 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Executive ambient grid & VFX utilities */
+.vfx-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 27, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 35%, transparent 100%);
+}
+
+.dark .vfx-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}
+
+@keyframes vfx-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(32px, 22px, 0) scale(1.06);
+  }
+}
+
+@keyframes vfx-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-28px, 18px, 0) scale(1.05);
+  }
+}
+
+@keyframes vfx-beam {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes vfx-signal {
+  0% {
+    stroke-dashoffset: 240;
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  82% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+.animate-vfx-drift-a {
+  animation: vfx-drift-a 16s ease-in-out infinite;
+}
+
+.animate-vfx-drift-b {
+  animation: vfx-drift-b 20s ease-in-out infinite;
+}
+
+.animate-vfx-signal {
+  stroke-dasharray: 56 184;
+  animation: vfx-signal 4.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-vfx-signal-delayed {
+  stroke-dasharray: 48 192;
+  animation: vfx-signal 5.6s cubic-bezier(0.16, 1, 0.3, 1) 1.8s infinite;
+}
+
+.animate-vfx-signal-slow {
+  stroke-dasharray: 42 198;
+  animation: vfx-signal 6.4s cubic-bezier(0.16, 1, 0.3, 1) 3.1s infinite;
+}
+
+/* Cursor-reactive executive spotlight card */
+.vfx-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.vfx-spotlight::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(29, 78, 216, 0.075),
+    transparent 62%
+  );
+  z-index: 0;
+}
+
+.dark .vfx-spotlight::before {
+  background: radial-gradient(
+    440px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(59, 130, 246, 0.12),
+    transparent 62%
+  );
+}
+
+.vfx-spotlight:hover::before {
+  opacity: 1;
+}
+
+.vfx-spotlight::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(29, 78, 216, 0.42),
+    transparent 65%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 2;
+}
+
+.dark .vfx-spotlight::after {
+  background: radial-gradient(
+    300px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(96, 165, 250, 0.55),
+    transparent 65%
+  );
+}
+
+.vfx-spotlight:hover::after {
+  opacity: 1;
+}
+
+/* Crisp one-pass sheen sweep for primary CTAs */
+.vfx-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.vfx-btn-sheen::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%);
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vfx-btn-sheen:hover::after {
+  transform: translateX(240%);
+}
+
+/* Subtle scanning beam on loader progress track */
+.vfx-beam-sweep {
+  animation: vfx-beam 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Soft mirrored reflection fade masks (applied on vertically flipped layers) */
+.vfx-reflect-mask {
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, transparent 58%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, transparent 58%);
+}
+
+.vfx-reflect-mask-tight {
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
 }

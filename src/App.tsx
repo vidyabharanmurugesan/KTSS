@@ -5,6 +5,8 @@
 
 import {useCallback, useEffect, useState} from 'react';
 import {AnimatePresence, MotionConfig, motion, useScroll, useSpring} from 'motion/react';
+import {AmbientBackdrop} from './components/AmbientBackdrop';
+import {CustomerChatbot} from './components/CustomerChatbot';
 import {Footer} from './components/Footer';
 import {LoadingScreen} from './components/LoadingScreen';
 import {Navbar} from './components/Navbar';
@@ -95,7 +97,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-zinc-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
+      <div className="relative min-h-screen bg-zinc-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
+        <AmbientBackdrop />
         <LoadingScreen visible={showLoader} onComplete={handleLoaderComplete} />
 
         <Navbar currentPage={currentPage} onNavigate={handleNavigate} />
@@ -104,34 +107,37 @@ export default function App() {
         <motion.div
           aria-hidden="true"
           style={{scaleX: smoothProgress}}
-          className="fixed top-16 right-0 left-0 z-30 h-[2px] origin-left bg-blue-700/80 dark:bg-blue-500/80"
+          className="fixed top-16 right-0 left-0 z-30 h-[2px] origin-left bg-gradient-to-r from-blue-700 via-sky-500 to-blue-600 shadow-[0_0_12px_rgba(37,99,235,0.45)] dark:from-blue-500 dark:via-sky-400 dark:to-blue-500"
         />
 
-        <AnimatePresence mode="wait">
-          <motion.main
-            key={currentPage}
-            initial={{opacity: 0, y: 10}}
-            animate={{opacity: 1, y: 0}}
-            exit={{opacity: 0, y: -8}}
-            transition={{duration: 0.25, ease: [0.16, 1, 0.3, 1]}}
-          >
-            {currentPage === 'home' && <HomePage onNavigate={handleNavigate} />}
-            {currentPage === 'services' && <ServicesPage onNavigate={handleNavigate} />}
-            {currentPage === 'products' && <ProductsPage onNavigate={handleNavigate} />}
-            {currentPage === 'about' && <AboutPage onNavigate={handleNavigate} />}
-            {currentPage === 'careers' && <CareersPage />}
-            {currentPage === 'contact' && <ContactPage initialTopic={contactTopic} />}
-          </motion.main>
-        </AnimatePresence>
+        <div className="relative z-10">
+          <AnimatePresence mode="wait">
+            <motion.main
+              key={currentPage}
+              initial={{opacity: 0, y: 10, filter: 'blur(3px)'}}
+              animate={{opacity: 1, y: 0, filter: 'blur(0px)'}}
+              exit={{opacity: 0, y: -8, filter: 'blur(2px)'}}
+              transition={{duration: 0.26, ease: [0.16, 1, 0.3, 1]}}
+            >
+              {currentPage === 'home' && <HomePage onNavigate={handleNavigate} />}
+              {currentPage === 'services' && <ServicesPage onNavigate={handleNavigate} />}
+              {currentPage === 'products' && <ProductsPage onNavigate={handleNavigate} />}
+              {currentPage === 'about' && <AboutPage onNavigate={handleNavigate} />}
+              {currentPage === 'careers' && <CareersPage />}
+              {currentPage === 'contact' && <ContactPage initialTopic={contactTopic} />}
+            </motion.main>
+          </AnimatePresence>
 
-        <Footer
-          onNavigate={handleNavigate}
-          isDark={isDark}
-          onToggleTheme={toggleTheme}
-          onReplayIntro={handleReplayIntro}
-        />
+          <Footer
+            onNavigate={handleNavigate}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            onReplayIntro={handleReplayIntro}
+          />
+        </div>
 
         <ThemeFab isDark={isDark} onToggle={toggleTheme} />
+        <CustomerChatbot onNavigate={handleNavigate} loaderActive={showLoader} />
       </div>
     </MotionConfig>
   );

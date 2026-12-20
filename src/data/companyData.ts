@@ -1,4 +1,4 @@
-import {CaseStudy, JobOpening, ServiceItem, SoftwareProduct} from '../types';
+import {CaseStudy, JobOpening, ProcessPhase, ServiceItem, SoftwareProduct} from '../types';
 
 export const ASSETS = {
   aboutTeam: '/src/assets/images/about_team_studio_1797065658336.jpg',
@@ -249,5 +249,88 @@ export const LEADERSHIP_PRINCIPLES = [
     title: 'Long-Term Ownership',
     description:
       'We build systems and AI workflows we are proud to support years after launch, complete with documentation and clean handover.',
+  },
+];
+
+export const DELIVERY_PROCESS: ProcessPhase[] = [
+  {
+    id: 'discovery',
+    number: '01',
+    title: 'Discovery & Technical Scoping',
+    shortLabel: 'Discovery',
+    duration: 'Week 1',
+    summary:
+      'We align directly with stakeholders to audit existing workflows, define measurable outcomes, identify integration risks, and document a concrete architecture blueprint before writing production code.',
+    deliverables: [
+      'Technical specification & boundary map',
+      'System architecture & integration diagram',
+      'Fixed milestone schedule & risk register',
+    ],
+    clientRole: 'Two structured scoping workshops to validate business rules and success criteria.',
+    exitGate: 'Signed Technical Scope & Architecture Approval',
+  },
+  {
+    id: 'design',
+    number: '02',
+    title: 'Interface & System Design',
+    shortLabel: 'Architecture',
+    duration: 'Weeks 2–3',
+    summary:
+      'UX architects and backend leads co-design interactive prototypes, relational schemas, API contracts, and AI evaluation rubrics so engineering proceeds without costly mid-sprint ambiguity.',
+    deliverables: [
+      'Interactive UI prototype across desktop & mobile',
+      'API specifications & database schema contracts',
+      'Security baseline & AI accuracy benchmark plan',
+    ],
+    clientRole: 'Asynchronous review cycles and one live design walkthrough for sign-off.',
+    exitGate: 'Approved Prototype & Data Contract Freeze',
+  },
+  {
+    id: 'engineering',
+    number: '03',
+    title: 'Iterative Engineering Sprints',
+    shortLabel: 'Engineering',
+    duration: '2-Week Cycles',
+    summary:
+      'Dedicated squads build web platforms, Android apps, AI models, and agent pipelines in parallel two-week sprints. Every sprint closes with a working staging build deployed for hands-on review.',
+    deliverables: [
+      'Live staging environment updated every Friday',
+      'Modular, peer-reviewed TypeScript, Kotlin, or Python code',
+      'Automated unit & integration test coverage',
+    ],
+    clientRole: 'Weekly 30-minute sprint demo to inspect live software and prioritize feedback.',
+    exitGate: 'Feature-Complete Staging Acceptance',
+  },
+  {
+    id: 'quality',
+    number: '04',
+    title: 'Quality, Security & AI Evaluation',
+    shortLabel: 'Verification',
+    duration: 'Pre-Launch',
+    summary:
+      'Every release passes end-to-end regression testing, load verification, OWASP hardening checks, and—for AI systems—deterministic accuracy, latency, and hallucination guardrail evaluations.',
+    deliverables: [
+      'End-to-end QA & performance load report',
+      'Access control, encryption & vulnerability checklist',
+      'AI model & agent evaluation scorecard',
+    ],
+    clientRole: 'User acceptance testing (UAT) inside the production-mirror environment.',
+    exitGate: 'Zero-Blocker Production Readiness Sign-Off',
+  },
+  {
+    id: 'launch',
+    number: '05',
+    title: 'Deployment & Long-Term Support',
+    shortLabel: 'Deployment',
+    duration: 'Go-Live & SLA',
+    summary:
+      'We execute zero-downtime cloud rollouts and Google Play publishing, train your internal operators, and transition into structured SLA monitoring, patching, and iterative enhancement.',
+    deliverables: [
+      'Production deployment & operational runbook',
+      'Codebase handover & team onboarding workshops',
+      'Uptime monitoring, patching & SLA support channel',
+    ],
+    clientRole: 'Joint launch verification and scheduled quarterly system health reviews.',
+    exitGate: 'Verified Production Handover & Post-Launch Review',
   },
 ];

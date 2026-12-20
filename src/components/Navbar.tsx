@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Menu, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {PageRoute} from '../types';
+import {BrandLogoMark} from './BrandLogo';
 
 interface NavbarProps {
   currentPage: PageRoute;
@@ -27,13 +28,14 @@ export const Navbar: React.FC<NavbarProps> = ({currentPage, onNavigate}) => {
   return (
     <header className="sticky top-0 z-40 border-b border-zinc-200/90 bg-zinc-50/90 backdrop-blur-md dark:border-zinc-800/90 dark:bg-zinc-950/90">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-6">
-        {/* Zone 1: Single text element wordmark */}
+        {/* Zone 1: Clean logo mark + brand wordmark */}
         <button
           type="button"
           onClick={() => handleSelect('home')}
-          className="font-display text-base font-bold tracking-tight text-zinc-900 whitespace-nowrap shrink-0 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 dark:text-zinc-50"
+          className="font-display inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-zinc-900 whitespace-nowrap shrink-0 transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 dark:text-zinc-50"
         >
-          KAINO TECH
+          <BrandLogoMark sizeClass="h-8 w-8" />
+          <span>KAINO TECH</span>
         </button>
 
         {/* Zone 2: 5 concise single-line navigation links */}

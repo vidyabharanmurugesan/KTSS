@@ -196,7 +196,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({onNavigate}) => {
                 type="button"
                 whileTap={{scale: 0.97}}
                 onClick={() => onNavigate('careers')}
-                className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="vfx-btn-sheen inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 <span>View Open Careers</span>
                 <ArrowRight className="h-3.5 w-3.5" />

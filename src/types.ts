@@ -77,3 +77,15 @@ export interface ContactSubmission {
   message: string;
   submittedAt: string;
 }
+
+export interface ProcessPhase {
+  id: string;
+  number: string;
+  title: string;
+  shortLabel: string;
+  duration: string;
+  summary: string;
+  deliverables: string[];
+  clientRole: string;
+  exitGate: string;
+}

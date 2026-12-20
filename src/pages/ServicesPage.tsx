@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {ArrowRight, Check, ChevronDown} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {ProcessSection} from '../components/ProcessSection';
 import {Reveal} from '../components/Reveal';
 import {SERVICES} from '../data/companyData';
 import {PageRoute} from '../types';
@@ -220,6 +221,14 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
         </motion.div>
       </section>
 
+      {/* Structured Engineering Delivery Process */}
+      <ProcessSection
+        eyebrow="How We Deliver"
+        heading="From technical scoping to long-term production SLA"
+        subtitle="Every custom Web Application, Website, Android Mobile Application, AI Model, and AI Agent engagement follows the same transparent five-stage engineering process."
+        onStartDiscovery={() => onNavigate('contact', 'Discovery & Technical Scoping')}
+      />
+
       {/* Interactive Scope & Sprint Estimator */}
       <Reveal>
         <section className="mx-auto max-w-6xl px-6">
@@ -366,7 +375,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
                       `Service Scope (${estimate.weeks} wks · ${estimate.picked.map((p) => p.label).join(', ')})`,
                     )
                   }
-                  className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="vfx-btn-sheen mt-8 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   <span>Schedule Architecture Review</span>
                   <ArrowRight className="h-3.5 w-3.5" />

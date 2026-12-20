@@ -10,6 +10,7 @@ interface ContactPageProps {
 const CONTACT_STORAGE_KEY = 'kaino-contact-submissions-v1';
 
 const TOPIC_OPTIONS = [
+  'Discovery & Technical Scoping',
   'Web Application',
   'Website',
   'Android Mobile Application',
@@ -362,7 +363,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                   <motion.button
                     type="submit"
                     whileTap={{scale: 0.98}}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                    className="vfx-btn-sheen inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
                   >
                     <Send className="h-4 w-4" />
                     <span>Send Inquiry to KAINO TECH</span>

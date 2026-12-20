@@ -1,7 +1,10 @@
 import React, {useState} from 'react';
 import {ArrowRight, ArrowUpRight, Check} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {HeroGridVfx} from '../components/HeroGridVfx';
+import {ProcessSection} from '../components/ProcessSection';
 import {Reveal} from '../components/Reveal';
+import {SpotlightCard} from '../components/SpotlightCard';
 import {CASE_STUDIES, DEVELOPED_PRODUCTS, SERVICES} from '../data/companyData';
 import {PageRoute} from '../types';
 
@@ -37,8 +40,9 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
   return (
     <div className="space-y-24 pb-24">
       {/* Hero Section — Clean Typographic & Interactive Practice Index */}
-      <section className="mx-auto max-w-6xl px-6 pt-12 md:pt-16">
-        <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
+      <section className="relative mx-auto max-w-6xl px-6 pt-12 md:pt-16">
+        <HeroGridVfx />
+        <div className="relative z-10 grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
           <motion.div
             initial={{opacity: 0, y: 14}}
             animate={{opacity: 1, y: 0}}
@@ -46,7 +50,7 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
             className="flex flex-col justify-between lg:col-span-7"
           >
             <div>
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs font-semibold tracking-wide text-zinc-500 dark:text-zinc-400">
                 KAINO TECH SOFTWARE SOLUTION · Global Delivery
               </p>
               <h1
@@ -67,7 +71,7 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
                   whileHover={{y: -1}}
                   whileTap={{scale: 0.97}}
                   onClick={() => onNavigate('services')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-blue-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="vfx-btn-sheen inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-blue-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   <span>Explore Our Services</span>
                   <ArrowRight className="h-4 w-4" />
@@ -96,8 +100,9 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
             initial={{opacity: 0, y: 16}}
             animate={{opacity: 1, y: 0}}
             transition={{duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1]}}
-            className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7 lg:col-span-5 dark:border-zinc-800 dark:bg-zinc-900"
+            className="lg:col-span-5"
           >
+            <SpotlightCard className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white/90 p-7 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/90">
             <div>
               <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
                 Core Engineering Practices
@@ -146,6 +151,7 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
                 <ArrowRight className="h-3.5 w-3.5" />
               </motion.button>
             </div>
+            </SpotlightCard>
           </motion.div>
         </div>
 
@@ -218,8 +224,9 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
             <motion.div
               whileHover={{y: -3}}
               transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-              className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-zinc-900"
+              className="h-full"
             >
+              <SpotlightCard className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-7 dark:border-zinc-800 dark:bg-zinc-900/95">
               <div>
                 <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                   {SERVICES[0].number}. Primary Practice · {SERVICES[0].timeline}
@@ -256,6 +263,7 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
+              </SpotlightCard>
             </motion.div>
           </Reveal>
 
@@ -312,6 +320,9 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
           ))}
         </div>
       </section>
+
+      {/* Structured Engineering Delivery Process */}
+      <ProcessSection onStartDiscovery={() => onNavigate('contact', 'Discovery & Technical Scoping')} />
 
       {/* Developed Software Products Overview */}
       <Reveal>
@@ -484,7 +495,7 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
                           type="button"
                           whileTap={{scale: 0.97}}
                           onClick={() => onNavigate('contact', activeScope.topic)}
-                          className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
+                          className="vfx-btn-sheen inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
                         >
                           <span>Continue with This Track</span>
                           <ArrowRight className="h-3.5 w-3.5" />

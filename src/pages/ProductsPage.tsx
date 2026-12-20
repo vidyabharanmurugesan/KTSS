@@ -2,6 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {ArrowRight, Check} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {Reveal} from '../components/Reveal';
+import {SpotlightCard} from '../components/SpotlightCard';
 import {DEVELOPED_PRODUCTS} from '../data/companyData';
 import {PageRoute} from '../types';
 
@@ -160,7 +161,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
 
         {/* Detailed Product Specification & Deployment Configurator */}
         <Reveal delay={0.06} className="mt-8">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-7 md:p-9 dark:border-zinc-800 dark:bg-zinc-900">
+          <SpotlightCard className="rounded-2xl border border-zinc-200 bg-white/95 p-7 backdrop-blur-sm md:p-9 dark:border-zinc-800 dark:bg-zinc-900/95">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <AnimatePresence mode="wait">
@@ -287,14 +288,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
                       `${activeProduct.name} (${activeDeployment.label} · ${teamScale})`,
                     )
                   }
-                  className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="vfx-btn-sheen mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   <span>Request {activeProduct.name} Demo</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </motion.button>
               </div>
             </div>
-          </div>
+          </SpotlightCard>
         </Reveal>
       </section>
     </div>
