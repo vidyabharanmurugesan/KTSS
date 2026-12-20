@@ -94,7 +94,7 @@ export const ProcessSection: React.FC<ProcessSectionProps> = ({
                     aria-controls={`process-panel-${phase.id}`}
                     onClick={() => setActiveIndex(idx)}
                     onKeyDown={(e) => handleKeyDown(e, idx)}
-                    className={`group flex flex-col items-start px-6 py-5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-blue-600 ${
+                    className={`group flex flex-col items-start px-6 py-5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 ${
                       idx > 0 ? 'border-l border-zinc-100 dark:border-zinc-800/80' : ''
                     } ${
                       isActive

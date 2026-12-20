@@ -1,21 +1,12 @@
 import React from 'react';
-import {Moon, RotateCcw, Sun} from 'lucide-react';
 import {PageRoute} from '../types';
 import {BrandLogoMark} from './BrandLogo';
 
 interface FooterProps {
   onNavigate: (page: PageRoute) => void;
-  isDark: boolean;
-  onToggleTheme: () => void;
-  onReplayIntro: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({
-  onNavigate,
-  isDark,
-  onToggleTheme,
-  onReplayIntro,
-}) => {
+export const Footer: React.FC<FooterProps> = ({onNavigate}) => {
   return (
     <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mx-auto max-w-6xl px-6 py-14">
@@ -31,25 +22,6 @@ export const Footer: React.FC<FooterProps> = ({
               Engineering reliable enterprise software, cloud infrastructure, and
               modular SaaS products built for modern technology and operations teams.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 whitespace-nowrap shrink-0 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-                <span>{isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onReplayIntro}
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 whitespace-nowrap shrink-0 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Replay Intro</span>
-              </button>
-            </div>
           </div>
 
           <div className="md:col-span-2">
@@ -91,6 +63,15 @@ export const Footer: React.FC<FooterProps> = ({
                   className="hover:text-zinc-950 dark:hover:text-zinc-100"
                 >
                   Contact
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('inbox')}
+                  className="hover:text-zinc-950 dark:hover:text-zinc-100"
+                >
+                  Admin Inbox
                 </button>
               </li>
             </ul>

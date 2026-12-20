@@ -4,7 +4,10 @@ export type PageRoute =
   | 'products'
   | 'about'
   | 'careers'
-  | 'contact';
+  | 'contact'
+  | 'inbox';
+
+export type RequestStatus = 'new' | 'reviewed' | 'replied' | 'archived';
 
 export interface SoftwareProduct {
   id: string;

@@ -3,21 +3,36 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {useCallback, useEffect, useState} from 'react';
+import {Suspense, lazy, useCallback, useEffect, useState} from 'react';
 import {AnimatePresence, MotionConfig, motion, useScroll, useSpring} from 'motion/react';
 import {AmbientBackdrop} from './components/AmbientBackdrop';
 import {CustomerChatbot} from './components/CustomerChatbot';
+import {ErrorBoundary} from './components/ErrorBoundary';
 import {Footer} from './components/Footer';
 import {LoadingScreen} from './components/LoadingScreen';
 import {Navbar} from './components/Navbar';
 import {ThemeFab} from './components/ThemeFab';
-import {AboutPage} from './pages/AboutPage';
-import {CareersPage} from './pages/CareersPage';
-import {ContactPage} from './pages/ContactPage';
 import {HomePage} from './pages/HomePage';
-import {ProductsPage} from './pages/ProductsPage';
-import {ServicesPage} from './pages/ServicesPage';
 import {PageRoute} from './types';
+
+const ServicesPage = lazy(() =>
+  import('./pages/ServicesPage').then((m) => ({default: m.ServicesPage})),
+);
+const ProductsPage = lazy(() =>
+  import('./pages/ProductsPage').then((m) => ({default: m.ProductsPage})),
+);
+const AboutPage = lazy(() =>
+  import('./pages/AboutPage').then((m) => ({default: m.AboutPage})),
+);
+const CareersPage = lazy(() =>
+  import('./pages/CareersPage').then((m) => ({default: m.CareersPage})),
+);
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({default: m.ContactPage})),
+);
+const AdminInboxPage = lazy(() =>
+  import('./pages/AdminInboxPage').then((m) => ({default: m.AdminInboxPage})),
+);
 
 const VALID_ROUTES: PageRoute[] = [
   'home',
@@ -26,6 +41,7 @@ const VALID_ROUTES: PageRoute[] = [
   'about',
   'careers',
   'contact',
+  'inbox',
 ];
 
 function getInitialRoute(): PageRoute {
@@ -90,11 +106,6 @@ export default function App() {
     setShowLoader(false);
   }, []);
 
-  const handleReplayIntro = useCallback(() => {
-    window.scrollTo({top: 0});
-    setShowLoader(true);
-  }, []);
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen bg-zinc-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
@@ -111,29 +122,35 @@ export default function App() {
         />
 
         <div className="relative z-10">
-          <AnimatePresence mode="wait">
-            <motion.main
-              key={currentPage}
-              initial={{opacity: 0, y: 10, filter: 'blur(3px)'}}
-              animate={{opacity: 1, y: 0, filter: 'blur(0px)'}}
-              exit={{opacity: 0, y: -8, filter: 'blur(2px)'}}
-              transition={{duration: 0.26, ease: [0.16, 1, 0.3, 1]}}
-            >
-              {currentPage === 'home' && <HomePage onNavigate={handleNavigate} />}
-              {currentPage === 'services' && <ServicesPage onNavigate={handleNavigate} />}
-              {currentPage === 'products' && <ProductsPage onNavigate={handleNavigate} />}
-              {currentPage === 'about' && <AboutPage onNavigate={handleNavigate} />}
-              {currentPage === 'careers' && <CareersPage />}
-              {currentPage === 'contact' && <ContactPage initialTopic={contactTopic} />}
-            </motion.main>
-          </AnimatePresence>
+          <ErrorBoundary>
+            <AnimatePresence mode="wait">
+              <motion.main
+                key={currentPage}
+                initial={{opacity: 0, y: 10, filter: 'blur(3px)'}}
+                animate={{opacity: 1, y: 0, filter: 'blur(0px)'}}
+                exit={{opacity: 0, y: -8, filter: 'blur(2px)'}}
+                transition={{duration: 0.26, ease: [0.16, 1, 0.3, 1]}}
+              >
+                <Suspense
+                  fallback={
+                    <div className="mx-auto flex min-h-[50vh] max-w-6xl items-center justify-center px-6 py-20 text-sm text-zinc-500 dark:text-zinc-400">
+                      Loading view...
+                    </div>
+                  }
+                >
+                  {currentPage === 'home' && <HomePage onNavigate={handleNavigate} />}
+                  {currentPage === 'services' && <ServicesPage onNavigate={handleNavigate} />}
+                  {currentPage === 'products' && <ProductsPage onNavigate={handleNavigate} />}
+                  {currentPage === 'about' && <AboutPage onNavigate={handleNavigate} />}
+                  {currentPage === 'careers' && <CareersPage />}
+                  {currentPage === 'contact' && <ContactPage initialTopic={contactTopic} />}
+                  {currentPage === 'inbox' && <AdminInboxPage />}
+                </Suspense>
+              </motion.main>
+            </AnimatePresence>
+          </ErrorBoundary>
 
-          <Footer
-            onNavigate={handleNavigate}
-            isDark={isDark}
-            onToggleTheme={toggleTheme}
-            onReplayIntro={handleReplayIntro}
-          />
+          <Footer onNavigate={handleNavigate} />
         </div>
 
         <ThemeFab isDark={isDark} onToggle={toggleTheme} />

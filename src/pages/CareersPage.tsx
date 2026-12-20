@@ -1,12 +1,23 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {CalendarCheck, CheckCircle2, Trash2, X} from 'lucide-react';
+import {doc, serverTimestamp, setDoc} from 'firebase/firestore';
+import {CalendarCheck, CheckCircle2, Loader2, Mail, Trash2, X} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {JOB_OPENINGS} from '../data/companyData';
+import {COMPANY_EMAIL, db, handleFirestoreError, OperationType} from '../firebase';
 import {AppointmentApplication} from '../types';
 
 const STORAGE_KEY = 'kaino-career-appointments-v1';
 
 const TIME_SLOTS = ['10:00 AM', '11:30 AM', '02:30 PM', '04:30 PM'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const URL_REGEX = /^https?:\/\/.+/;
+
+function createReferenceCode(prefix: string): string {
+  const timePart = Date.now().toString(36).toUpperCase().slice(-5);
+  const randPart = Math.random().toString(36).toUpperCase().slice(2, 5);
+  return `${prefix}-${timePart}${randPart}`;
+}
 
 type DepartmentFilter = 'All' | 'Engineering' | 'Mobile' | 'AI & Data' | 'Product';
 
@@ -31,7 +42,9 @@ export const CareersPage: React.FC = () => {
   const [portfolioUrl, setPortfolioUrl] = useState('');
   const [note, setNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [justSubmitted, setJustSubmitted] = useState<AppointmentApplication | null>(null);
+  const [emailStatus, setEmailStatus] = useState<'sent' | 'not_configured' | 'failed' | null>(null);
 
   const [applications, setApplications] = useState<AppointmentApplication[]>(() => {
     try {
@@ -59,56 +72,160 @@ export const CareersPage: React.FC = () => {
     setRoleId(targetRoleId || 'general-appointment');
     setErrorMsg('');
     setJustSubmitted(null);
+    setEmailStatus(null);
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
-    if (!fullName.trim()) {
-      setErrorMsg('Please enter your full name.');
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedPortfolio = portfolioUrl.trim();
+    const trimmedNote = note.trim();
+
+    if (!trimmedName || trimmedName.length > 120) {
+      setErrorMsg('Please enter your full name (under 120 characters).');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!EMAIL_REGEX.test(trimmedEmail) || trimmedEmail.length > 160) {
       setErrorMsg('Please enter a valid email address.');
       return;
     }
-    if (!phone.trim() || phone.trim().length < 7) {
-      setErrorMsg('Please enter a valid contact phone number.');
+    if (trimmedPhone.length < 7 || trimmedPhone.length > 40) {
+      setErrorMsg('Please enter a valid contact phone number (7–40 characters).');
       return;
     }
-    if (!appointmentDate) {
+    if (!DATE_REGEX.test(appointmentDate)) {
       setErrorMsg('Please choose a preferred appointment date.');
+      return;
+    }
+    if (!TIME_SLOTS.includes(appointmentSlot)) {
+      setErrorMsg('Please choose a valid appointment time slot.');
+      return;
+    }
+    if (
+      trimmedPortfolio &&
+      (trimmedPortfolio.length > 400 || !URL_REGEX.test(trimmedPortfolio))
+    ) {
+      setErrorMsg('Portfolio URL must start with http:// or https:// (under 400 characters).');
+      return;
+    }
+    if (trimmedNote.length > 2000) {
+      setErrorMsg('Your note must be under 2,000 characters.');
       return;
     }
 
     const matchedJob = JOB_OPENINGS.find((j) => j.id === roleId);
-    const entry: AppointmentApplication = {
-      id: `APP-${Date.now().toString().slice(-5)}`,
-      fullName: fullName.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      roleId,
-      roleTitle: matchedJob ? matchedJob.title : 'General Talent Appointment',
-      appointmentDate,
-      appointmentSlot,
-      portfolioUrl: portfolioUrl.trim(),
-      note: note.trim(),
-      submittedAt: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-    };
+    const resolvedRoleTitle = matchedJob ? matchedJob.title : 'General Talent Appointment';
+    const referenceCode = createReferenceCode('APP');
+    const docId = referenceCode.toLowerCase();
 
-    setApplications((prev) => [entry, ...prev]);
-    setJustSubmitted(entry);
-    setFullName('');
-    setEmail('');
-    setPhone('');
-    setPortfolioUrl('');
-    setNote('');
+    setIsSubmitting(true);
+    try {
+      try {
+        await setDoc(doc(db, 'careerAppointments', docId), {
+          referenceCode,
+          fullName: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone,
+          roleId,
+          roleTitle: resolvedRoleTitle,
+          appointmentDate,
+          appointmentSlot,
+          portfolioUrl: trimmedPortfolio,
+          note: trimmedNote,
+          status: 'new',
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `careerAppointments/${docId}`);
+      }
+
+      const entry: AppointmentApplication = {
+        id: referenceCode,
+        fullName: trimmedName,
+        email: trimmedEmail,
+        phone: trimmedPhone,
+        roleId,
+        roleTitle: resolvedRoleTitle,
+        appointmentDate,
+        appointmentSlot,
+        portfolioUrl: trimmedPortfolio,
+        note: trimmedNote,
+        submittedAt: new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+      };
+
+      let nextEmailStatus: 'sent' | 'not_configured' | 'failed' = 'failed';
+      try {
+        const notifyRes = await fetch('/api/notify', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            type: 'career',
+            referenceCode,
+            fullName: trimmedName,
+            email: trimmedEmail,
+            phone: trimmedPhone,
+            roleTitle: resolvedRoleTitle,
+            appointmentDate,
+            appointmentSlot,
+            portfolioUrl: trimmedPortfolio,
+            note: trimmedNote,
+          }),
+        });
+        const notifyData = (await notifyRes.json().catch(() => null)) as {
+          sent?: boolean;
+          reason?: string;
+        } | null;
+        if (notifyRes.ok && notifyData?.sent) {
+          nextEmailStatus = 'sent';
+        } else if (notifyData?.reason === 'not_configured') {
+          nextEmailStatus = 'not_configured';
+        }
+      } catch {
+        nextEmailStatus = 'failed';
+      }
+
+      setApplications((prev) => [entry, ...prev]);
+      setEmailStatus(nextEmailStatus);
+      setJustSubmitted(entry);
+      setFullName('');
+      setEmail('');
+      setPhone('');
+      setPortfolioUrl('');
+      setNote('');
+    } catch (err) {
+      let detail = '';
+      if (err instanceof Error) {
+        try {
+          const parsed = JSON.parse(err.message) as {error?: string};
+          if (parsed?.error) detail = ` (${parsed.error})`;
+        } catch {
+          // Ignore non-JSON error message
+        }
+      }
+      setErrorMsg(
+        `We could not save your appointment request right now${detail}. Please try again or email ${COMPANY_EMAIL} directly.`,
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const buildMailtoHref = (app: AppointmentApplication) => {
+    const subject = encodeURIComponent(`[${app.id}] Career Application — ${app.roleTitle}`);
+    const body = encodeURIComponent(
+      `Reference: ${app.id}\nName: ${app.fullName}\nEmail: ${app.email}\nPhone: ${app.phone}\nRole: ${app.roleTitle}\nPreferred Appointment: ${app.appointmentDate} at ${app.appointmentSlot}\nPortfolio: ${app.portfolioUrl || 'Not provided'}\n\nExperience Note:\n${app.note || 'Not provided'}`,
+    );
+    return `mailto:${COMPANY_EMAIL}?subject=${subject}&body=${body}`;
   };
 
   const removeApplication = (id: string) => {
@@ -249,7 +366,7 @@ export const CareersPage: React.FC = () => {
               Your Submitted Appointments &amp; Applications ({applications.length})
             </h2>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Saved locally in your browser for quick reference.
+              Sent to the KAINO TECH inbox. Copies below are kept in this browser for your reference.
             </p>
 
             <div className="mt-5 divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -335,29 +452,53 @@ export const CareersPage: React.FC = () => {
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                     <div>
                       <h3 className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
-                        Appointment Request Sent ({justSubmitted.id})
+                        Appointment Request Delivered ({justSubmitted.id})
                       </h3>
                       <p className="mt-1.5 text-xs leading-relaxed text-emerald-900 dark:text-emerald-200">
                         Thank you, {justSubmitted.fullName}. Your application for{' '}
                         <strong>{justSubmitted.roleTitle}</strong> and preferred interview
                         appointment on{' '}
                         <span className="font-mono-num">{justSubmitted.appointmentDate}</span>{' '}
-                        at {justSubmitted.appointmentSlot} has been logged.
+                        at {justSubmitted.appointmentSlot} has been saved to our team inbox
+                        {emailStatus === 'sent' ? (
+                          <>
+                            {' '}
+                            and emailed automatically to <strong>{COMPANY_EMAIL}</strong>
+                          </>
+                        ) : null}
+                        .
                       </p>
+                      {emailStatus !== 'sent' && (
+                        <p className="mt-2 text-xs text-emerald-800/90 dark:text-emerald-300/90">
+                          {emailStatus === 'not_configured'
+                            ? 'Note: Automatic email forwarding is not configured yet—your request is safely stored in the Admin Inbox, or you can send a copy below.'
+                            : 'Note: Automatic email forwarding could not complete right now—your request is safely stored in the Admin Inbox, or you can send a copy below.'}
+                        </p>
+                      )}
                     </div>
                   </div>
-                  <div className="mt-6 flex justify-end gap-3">
+                  <div className="mt-6 flex flex-wrap justify-end gap-3">
+                    <a
+                      href={buildMailtoHref(justSubmitted)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 whitespace-nowrap shrink-0 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      <span>Send Copy via Email</span>
+                    </a>
                     <button
                       type="button"
-                      onClick={() => setJustSubmitted(null)}
-                      className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      onClick={() => {
+                        setJustSubmitted(null);
+                        setEmailStatus(null);
+                      }}
+                      className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 whitespace-nowrap shrink-0 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                       Submit Another
                     </button>
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
-                      className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+                      className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 whitespace-nowrap shrink-0 dark:bg-zinc-100 dark:text-zinc-900"
                     >
                       Done
                     </button>
@@ -376,14 +517,14 @@ export const CareersPage: React.FC = () => {
                       id="career-role"
                       value={roleId}
                       onChange={(e) => setRoleId(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500"
                     >
                       {JOB_OPENINGS.map((j) => (
-                        <option key={j.id} value={j.id}>
+                        <option key={j.id} value={j.id} className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
                           {j.title} ({j.department})
                         </option>
                       ))}
-                      <option value="general-appointment">
+                      <option value="general-appointment" className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
                         General Talent Appointment / Open Application
                       </option>
                     </select>
@@ -533,9 +674,11 @@ export const CareersPage: React.FC = () => {
                     </button>
                     <button
                       type="submit"
-                      className="rounded-lg bg-blue-700 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                      disabled={isSubmitting}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
-                      Confirm Appointment &amp; Apply
+                      {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>{isSubmitting ? 'Sending...' : 'Confirm Appointment & Apply'}</span>
                     </button>
                   </div>
                 </form>

@@ -4,6 +4,7 @@ import type {Request, Response} from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import {GoogleGenAI} from '@google/genai';
+import nodemailer from 'nodemailer';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -38,7 +39,7 @@ Five-Stage Engineering Delivery Process:
 
 Careers Page:
 - Open roles include Senior Full-Stack Web Engineer, Android Mobile Application Engineer, AI Models & Agent Systems Engineer, and Technical Product & Solutions Lead.
-- Candidates can click "Send Appointment / Apply" on the Careers page to book a preferred interview date and time slot directly.
+- Candidates can click "Send Appointment / Apply" on the Careers page to book a preferred interview date and time slot directly; every application and Contact inquiry is delivered straight into the KAINO TECH team inbox.
 
 Response style:
 - Be welcoming, concise, clear, and executive (typically 2–4 short sentences or up to 5 crisp bullet points using plain dashes).
@@ -55,6 +56,81 @@ const MAX_USER_MESSAGE_LENGTH = 2000;
 const MAX_ASSISTANT_MESSAGE_LENGTH = 8000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 24;
+
+const NOTIFY_EMAIL = (process.env.NOTIFY_EMAIL || 'kainotechsoftware@gmail.com').trim();
+const SMTP_HOST = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
+const SMTP_USER = process.env.SMTP_USER?.trim() || '';
+const SMTP_PASS = process.env.SMTP_PASS?.trim() || '';
+
+const mailTransporter =
+  SMTP_USER && SMTP_PASS
+    ? nodemailer.createTransport({
+        host: SMTP_HOST,
+        port: SMTP_PORT,
+        secure: SMTP_PORT === 465,
+        auth: {
+          user: SMTP_USER,
+          pass: SMTP_PASS,
+        },
+      })
+    : null;
+
+const NOTIFY_RATE_MAX = 6;
+const notifyRateBuckets = new Map<string, {count: number; resetAt: number}>();
+
+function isNotifyRateLimited(ip: string): boolean {
+  const now = Date.now();
+  if (notifyRateBuckets.size > 500) {
+    for (const [key, val] of notifyRateBuckets) {
+      if (now > val.resetAt) notifyRateBuckets.delete(key);
+    }
+  }
+  const bucket = notifyRateBuckets.get(ip);
+  if (!bucket || now > bucket.resetAt) {
+    notifyRateBuckets.set(ip, {count: 1, resetAt: now + RATE_WINDOW_MS});
+    return false;
+  }
+  if (bucket.count >= NOTIFY_RATE_MAX) {
+    return true;
+  }
+  bucket.count += 1;
+  return false;
+}
+
+const SAFE_EMAIL_REGEX = /^[^\s@<>()\\,;:\r\n]+@[^\s@<>()\\,;:\r\n]+\.[^\s@<>()\\,;:\r\n]+$/;
+const SAFE_REF_REGEX = /^(INQ|APP)-[A-Z0-9]{4,12}$/;
+const SAFE_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const ALLOWED_BUDGETS = new Set(['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+']);
+const ALLOWED_SLOTS = new Set(['10:00 AM', '11:30 AM', '02:30 PM', '04:30 PM']);
+
+function sanitizeSingleLine(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\r\n\0]+/g, ' ').trim().slice(0, maxLen);
+}
+
+function sanitizeMultiline(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\0/g, '').trim().slice(0, maxLen);
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isSafeHttpUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 const rateBuckets = new Map<string, {count: number; resetAt: number}>();
 
@@ -189,8 +265,182 @@ app.post('/api/chat', async (req: Request, res: Response) => {
   }
 });
 
+app.post('/api/notify', async (req: Request, res: Response) => {
+  const clientIp = req.ip || 'unknown';
+  if (isNotifyRateLimited(clientIp)) {
+    res.status(429).json({
+      sent: false,
+      reason: 'rate_limited',
+      error: 'Too many requests in a short window. Please wait a minute.',
+    });
+    return;
+  }
+
+  const body = req.body;
+  if (!body || typeof body !== 'object') {
+    res.status(400).json({sent: false, reason: 'invalid_payload'});
+    return;
+  }
+
+  const type = (body as {type?: unknown}).type;
+  const referenceCode = sanitizeSingleLine((body as {referenceCode?: unknown}).referenceCode, 20);
+  if (!SAFE_REF_REGEX.test(referenceCode)) {
+    res.status(400).json({sent: false, reason: 'invalid_reference'});
+    return;
+  }
+
+  let subject = '';
+  let replyTo = '';
+  let textContent = '';
+  let htmlContent = '';
+
+  if (type === 'contact') {
+    const name = sanitizeSingleLine((body as {name?: unknown}).name, 120);
+    const company = sanitizeSingleLine((body as {company?: unknown}).company, 120) || 'Independent';
+    const email = sanitizeSingleLine((body as {email?: unknown}).email, 160);
+    const topic = sanitizeSingleLine((body as {topic?: unknown}).topic, 120);
+    const budget = sanitizeSingleLine((body as {budget?: unknown}).budget, 40);
+    const message = sanitizeMultiline((body as {message?: unknown}).message, 3000);
+
+    if (
+      !name ||
+      !SAFE_EMAIL_REGEX.test(email) ||
+      !topic ||
+      !ALLOWED_BUDGETS.has(budget) ||
+      message.length < 10
+    ) {
+      res.status(400).json({sent: false, reason: 'invalid_fields'});
+      return;
+    }
+
+    subject = `[${referenceCode}] New Inquiry: ${topic} — ${company}`;
+    replyTo = email;
+    textContent = [
+      `New Project Inquiry — KAINO TECH SOFTWARE SOLUTION`,
+      `Reference: ${referenceCode}`,
+      `Name: ${name}`,
+      `Company: ${company}`,
+      `Email: ${email}`,
+      `Topic: ${topic}`,
+      `Budget: ${budget}`,
+      ``,
+      `Project Details:`,
+      message,
+    ].join('\n');
+
+    htmlContent = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;color:#18181b;line-height:1.6;">
+        <h2 style="margin:0 0 12px;color:#1d4ed8;">New Project Inquiry (${escapeHtml(referenceCode)})</h2>
+        <table style="border-collapse:collapse;width:100%;margin-bottom:16px;font-size:14px;">
+          <tr><td style="padding:6px 0;color:#52525b;width:120px;"><strong>Name</strong></td><td>${escapeHtml(name)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Company</strong></td><td>${escapeHtml(company)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Email</strong></td><td>${escapeHtml(email)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Topic</strong></td><td>${escapeHtml(topic)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Budget</strong></td><td>${escapeHtml(budget)}</td></tr>
+        </table>
+        <div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:8px;padding:14px;white-space:pre-wrap;font-size:14px;">${escapeHtml(message)}</div>
+      </div>
+    `;
+  } else if (type === 'career') {
+    const fullName = sanitizeSingleLine((body as {fullName?: unknown}).fullName, 120);
+    const email = sanitizeSingleLine((body as {email?: unknown}).email, 160);
+    const phone = sanitizeSingleLine((body as {phone?: unknown}).phone, 40);
+    const roleTitle = sanitizeSingleLine((body as {roleTitle?: unknown}).roleTitle, 140);
+    const appointmentDate = sanitizeSingleLine(
+      (body as {appointmentDate?: unknown}).appointmentDate,
+      20,
+    );
+    const appointmentSlot = sanitizeSingleLine(
+      (body as {appointmentSlot?: unknown}).appointmentSlot,
+      20,
+    );
+    const rawPortfolio = sanitizeSingleLine((body as {portfolioUrl?: unknown}).portfolioUrl, 400);
+    const portfolioUrl = rawPortfolio && isSafeHttpUrl(rawPortfolio) ? rawPortfolio : '';
+    const note = sanitizeMultiline((body as {note?: unknown}).note, 2000);
+
+    if (
+      !fullName ||
+      !SAFE_EMAIL_REGEX.test(email) ||
+      phone.length < 7 ||
+      !roleTitle ||
+      !SAFE_DATE_REGEX.test(appointmentDate) ||
+      !ALLOWED_SLOTS.has(appointmentSlot)
+    ) {
+      res.status(400).json({sent: false, reason: 'invalid_fields'});
+      return;
+    }
+
+    subject = `[${referenceCode}] Career Application: ${roleTitle} — ${fullName}`;
+    replyTo = email;
+    textContent = [
+      `New Career Application & Appointment — KAINO TECH SOFTWARE SOLUTION`,
+      `Reference: ${referenceCode}`,
+      `Candidate: ${fullName}`,
+      `Email: ${email}`,
+      `Phone: ${phone}`,
+      `Role: ${roleTitle}`,
+      `Preferred Appointment: ${appointmentDate} at ${appointmentSlot}`,
+      ...(portfolioUrl ? [`Portfolio / Resume: ${portfolioUrl}`] : []),
+      ...(note ? [``, `Note:`, note] : []),
+    ].join('\n');
+
+    htmlContent = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;color:#18181b;line-height:1.6;">
+        <h2 style="margin:0 0 12px;color:#1d4ed8;">New Career Application (${escapeHtml(referenceCode)})</h2>
+        <table style="border-collapse:collapse;width:100%;margin-bottom:16px;font-size:14px;">
+          <tr><td style="padding:6px 0;color:#52525b;width:140px;"><strong>Candidate</strong></td><td>${escapeHtml(fullName)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Email</strong></td><td>${escapeHtml(email)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Phone</strong></td><td>${escapeHtml(phone)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Role</strong></td><td>${escapeHtml(roleTitle)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Appointment</strong></td><td>${escapeHtml(appointmentDate)} at ${escapeHtml(appointmentSlot)}</td></tr>
+          ${
+            portfolioUrl
+              ? `<tr><td style="padding:6px 0;color:#52525b;"><strong>Portfolio / Resume</strong></td><td><a href="${escapeHtml(portfolioUrl)}">${escapeHtml(portfolioUrl)}</a></td></tr>`
+              : ''
+          }
+        </table>
+        ${
+          note
+            ? `<div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:8px;padding:14px;white-space:pre-wrap;font-size:14px;">${escapeHtml(note)}</div>`
+            : ''
+        }
+      </div>
+    `;
+  } else {
+    res.status(400).json({sent: false, reason: 'invalid_type'});
+    return;
+  }
+
+  if (!mailTransporter) {
+    res.json({sent: false, reason: 'not_configured'});
+    return;
+  }
+
+  try {
+    await mailTransporter.sendMail({
+      from: `"KAINO TECH Website" <${SMTP_USER}>`,
+      to: NOTIFY_EMAIL,
+      replyTo,
+      subject,
+      text: textContent,
+      html: htmlContent,
+    });
+    res.json({sent: true});
+  } catch (err: unknown) {
+    console.error(
+      'Email notification failed:',
+      err instanceof Error ? err.message : 'Unknown SMTP error',
+    );
+    res.status(502).json({sent: false, reason: 'send_failed'});
+  }
+});
+
 async function startServer() {
   if (!IS_PROD) {
+    const publicAssetsDir = path.resolve(import.meta.dirname, 'public/assets');
+    if (fs.existsSync(publicAssetsDir)) {
+      app.use('/assets', express.static(publicAssetsDir, {maxAge: '1d'}));
+    }
     const {createServer} = await import('vite');
     const vite = await createServer({
       server: {middlewareMode: true},
@@ -200,7 +450,17 @@ async function startServer() {
   } else {
     const distDir = path.resolve(import.meta.dirname, 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(
+        express.static(distDir, {
+          setHeaders: (res, filePath) => {
+            if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else {
+              res.setHeader('Cache-Control', 'no-cache');
+            }
+          },
+        }),
+      );
       app.get('*', (_req, res) => {
         res.sendFile(path.join(distDir, 'index.html'));
       });

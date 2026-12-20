@@ -1,6 +1,8 @@
 import React, {useEffect, useState} from 'react';
-import {CheckCircle2, Mail, MapPin, Phone, Send} from 'lucide-react';
+import {doc, serverTimestamp, setDoc} from 'firebase/firestore';
+import {CheckCircle2, Loader2, Mail, MapPin, Phone, Send} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
+import {COMPANY_EMAIL, db, handleFirestoreError, OperationType} from '../firebase';
 import {ContactSubmission} from '../types';
 
 interface ContactPageProps {
@@ -20,6 +22,13 @@ const TOPIC_OPTIONS = [
 ];
 
 const BUDGET_RANGES = ['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function createReferenceCode(prefix: string): string {
+  const timePart = Date.now().toString(36).toUpperCase().slice(-5);
+  const randPart = Math.random().toString(36).toUpperCase().slice(2, 5);
+  return `${prefix}-${timePart}${randPart}`;
+}
 
 export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
   const [name, setName] = useState('');
@@ -29,7 +38,9 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
   const [budget, setBudget] = useState(BUDGET_RANGES[1]);
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState<ContactSubmission | null>(null);
+  const [emailStatus, setEmailStatus] = useState<'sent' | 'not_configured' | 'failed' | null>(null);
 
   const [history, setHistory] = useState<ContactSubmission[]>(() => {
     try {
@@ -54,43 +65,137 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
     }
   }, [history]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
-    if (!name.trim()) {
-      setErrorMsg('Please enter your name.');
+    const trimmedName = name.trim();
+    const trimmedCompany = company.trim() || 'Independent';
+    const trimmedEmail = email.trim();
+    const trimmedTopic = (topic.trim() || TOPIC_OPTIONS[0]).slice(0, 120);
+    const trimmedMessage = message.trim();
+
+    if (!trimmedName || trimmedName.length > 120) {
+      setErrorMsg('Please enter your name (under 120 characters).');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (trimmedCompany.length > 120) {
+      setErrorMsg('Company name must be under 120 characters.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(trimmedEmail) || trimmedEmail.length > 160) {
       setErrorMsg('Please enter a valid work or personal email.');
       return;
     }
-    if (!message.trim() || message.trim().length < 10) {
+    if (!BUDGET_RANGES.includes(budget)) {
+      setErrorMsg('Please select a valid budget range.');
+      return;
+    }
+    if (trimmedMessage.length < 10) {
       setErrorMsg('Please share a brief overview of your project (at least 10 characters).');
       return;
     }
+    if (trimmedMessage.length > 3000) {
+      setErrorMsg('Project details must be under 3,000 characters.');
+      return;
+    }
 
-    const submission: ContactSubmission = {
-      id: `INQ-${Date.now().toString().slice(-5)}`,
-      name: name.trim(),
-      company: company.trim() || 'Independent',
-      email: email.trim(),
-      topic,
-      budget,
-      message: message.trim(),
-      submittedAt: new Date().toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    };
+    const referenceCode = createReferenceCode('INQ');
+    const docId = referenceCode.toLowerCase();
 
-    setHistory((prev) => [submission, ...prev].slice(0, 5));
-    setConfirmed(submission);
-    setName('');
-    setCompany('');
-    setEmail('');
-    setMessage('');
+    setIsSubmitting(true);
+    try {
+      try {
+        await setDoc(doc(db, 'contactInquiries', docId), {
+          referenceCode,
+          name: trimmedName,
+          company: trimmedCompany,
+          email: trimmedEmail,
+          topic: trimmedTopic,
+          budget,
+          message: trimmedMessage,
+          status: 'new',
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `contactInquiries/${docId}`);
+      }
+
+      const submission: ContactSubmission = {
+        id: referenceCode,
+        name: trimmedName,
+        company: trimmedCompany,
+        email: trimmedEmail,
+        topic: trimmedTopic,
+        budget,
+        message: trimmedMessage,
+        submittedAt: new Date().toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      };
+
+      let nextEmailStatus: 'sent' | 'not_configured' | 'failed' = 'failed';
+      try {
+        const notifyRes = await fetch('/api/notify', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            type: 'contact',
+            referenceCode,
+            name: trimmedName,
+            company: trimmedCompany,
+            email: trimmedEmail,
+            topic: trimmedTopic,
+            budget,
+            message: trimmedMessage,
+          }),
+        });
+        const notifyData = (await notifyRes.json().catch(() => null)) as {
+          sent?: boolean;
+          reason?: string;
+        } | null;
+        if (notifyRes.ok && notifyData?.sent) {
+          nextEmailStatus = 'sent';
+        } else if (notifyData?.reason === 'not_configured') {
+          nextEmailStatus = 'not_configured';
+        }
+      } catch {
+        nextEmailStatus = 'failed';
+      }
+
+      setHistory((prev) => [submission, ...prev].slice(0, 5));
+      setEmailStatus(nextEmailStatus);
+      setConfirmed(submission);
+      setName('');
+      setCompany('');
+      setEmail('');
+      setMessage('');
+    } catch (err) {
+      let detail = '';
+      if (err instanceof Error) {
+        try {
+          const parsed = JSON.parse(err.message) as {error?: string};
+          if (parsed?.error) detail = ` (${parsed.error})`;
+        } catch {
+          // Ignore non-JSON error message
+        }
+      }
+      setErrorMsg(
+        `We could not save your inquiry right now${detail}. Please try again or email ${COMPANY_EMAIL} directly.`,
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const buildMailtoHref = (item: ContactSubmission) => {
+    const subject = encodeURIComponent(`[${item.id}] ${item.topic} — ${item.company}`);
+    const body = encodeURIComponent(
+      `Reference: ${item.id}\nName: ${item.name}\nCompany: ${item.company}\nEmail: ${item.email}\nTopic: ${item.topic}\nBudget: ${item.budget}\n\nProject Details:\n${item.message}`,
+    );
+    return `mailto:${COMPANY_EMAIL}?subject=${subject}&body=${body}`;
   };
 
   return (
@@ -110,8 +215,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
             </h1>
             <p className="mt-4 text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
               Tell us about the system you want to build or request a tailored product
-              walkthrough. Every inquiry is routed directly to an engineering lead—no sales
-              scripts.
+              walkthrough. Every inquiry is saved directly to the KAINO TECH inbox for our
+              engineering leads.
             </p>
 
             <div className="mt-10 space-y-6 border-t border-zinc-200 pt-8 dark:border-zinc-800">
@@ -121,9 +226,12 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                   <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                     Direct Engineering &amp; Product Desk
                   </p>
-                  <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
-                    kainotechsoftware@gmail.com
-                  </p>
+                  <a
+                    href={`mailto:${COMPANY_EMAIL}`}
+                    className="mt-0.5 block text-sm text-zinc-600 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+                  >
+                    {COMPANY_EMAIL}
+                  </a>
                 </div>
               </div>
 
@@ -157,7 +265,10 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
             {history.length > 0 && (
               <div className="mt-10 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                  Recent Inquiries Sent ({history.length})
+                  Your Recent Inquiries ({history.length})
+                </p>
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Confirmation references saved in this browser.
                 </p>
                 <ul className="mt-3 space-y-2.5">
                   {history.map((item) => (
@@ -196,24 +307,50 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                       <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                       <div>
                         <h2 className="font-display text-lg font-semibold text-emerald-950 dark:text-emerald-100">
-                          Inquiry Received · Reference {confirmed.id}
+                          Inquiry Delivered · Reference {confirmed.id}
                         </h2>
                         <p className="mt-2 text-sm leading-relaxed text-emerald-900 dark:text-emerald-200">
-                          Thank you, {confirmed.name}. Our engineering team has received your
-                          inquiry regarding <strong>{confirmed.topic}</strong> ({confirmed.budget})
-                          and will reply to <strong>{confirmed.email}</strong> within one business
+                          Thank you, {confirmed.name}. Your inquiry regarding{' '}
+                          <strong>{confirmed.topic}</strong> ({confirmed.budget}) has been saved to
+                          our team inbox
+                          {emailStatus === 'sent' ? (
+                            <>
+                              {' '}
+                              and emailed automatically to <strong>{COMPANY_EMAIL}</strong>
+                            </>
+                          ) : null}
+                          . We will reply to <strong>{confirmed.email}</strong> within one business
                           day.
                         </p>
+                        {emailStatus !== 'sent' && (
+                          <p className="mt-2 text-xs text-emerald-800/90 dark:text-emerald-300/90">
+                            {emailStatus === 'not_configured'
+                              ? 'Note: Automatic email forwarding is not configured yet—your request is safely stored in the Admin Inbox, or you can send a copy below.'
+                              : 'Note: Automatic email forwarding could not complete right now—your request is safely stored in the Admin Inbox, or you can send a copy below.'}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <motion.button
-                      type="button"
-                      whileTap={{scale: 0.97}}
-                      onClick={() => setConfirmed(null)}
-                      className="mt-6 rounded-lg bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
-                    >
-                      Send Another Inquiry
-                    </motion.button>
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                      <motion.button
+                        type="button"
+                        whileTap={{scale: 0.97}}
+                        onClick={() => {
+                          setConfirmed(null);
+                          setEmailStatus(null);
+                        }}
+                        className="rounded-lg bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-zinc-800 whitespace-nowrap shrink-0 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                      >
+                        Send Another Inquiry
+                      </motion.button>
+                      <a
+                        href={buildMailtoHref(confirmed)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 whitespace-nowrap shrink-0 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        <span>Send Copy via Email App</span>
+                      </a>
+                    </div>
                   </motion.div>
                 ) : (
                   <motion.form
@@ -248,7 +385,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="Priya Nair"
-                          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:bg-zinc-950"
+                          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                         />
                       </div>
                       <div>
@@ -264,7 +401,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                           value={company}
                           onChange={(e) => setCompany(e.target.value)}
                           placeholder="Acme Systems Ltd."
-                          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                         />
                       </div>
                     </div>
@@ -283,7 +420,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="priya@company.com"
-                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                       />
                     </div>
 
@@ -298,13 +435,15 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                         id="contact-topic"
                         value={topic}
                         onChange={(e) => setTopic(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                       >
                         {!TOPIC_OPTIONS.includes(topic) && (
-                          <option value={topic}>{topic}</option>
+                          <option value={topic} className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+                            {topic}
+                          </option>
                         )}
                         {TOPIC_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
+                          <option key={opt} value={opt} className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
                             {opt}
                           </option>
                         ))}
@@ -347,7 +486,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Describe your web application, Android app, AI model/agent goals, and target launch timeline..."
-                      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                     />
                   </div>
 
@@ -362,11 +501,21 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
 
                   <motion.button
                     type="submit"
+                    disabled={isSubmitting}
                     whileTap={{scale: 0.98}}
-                    className="vfx-btn-sheen inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                    className="vfx-btn-sheen inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-blue-600 dark:hover:bg-blue-500"
                   >
-                    <Send className="h-4 w-4" />
-                    <span>Send Inquiry to KAINO TECH</span>
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Sending Inquiry...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4" />
+                        <span>Send Inquiry to KAINO TECH</span>
+                      </>
+                    )}
                   </motion.button>
                 </motion.form>
               )}

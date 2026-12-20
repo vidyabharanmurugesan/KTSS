@@ -140,7 +140,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
                   type="button"
                   onClick={() => setExpandedId(isOpen ? '' : service.id)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-6 px-6 py-6 text-left hover:bg-zinc-50/80 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-blue-600 dark:hover:bg-zinc-800/40"
+                  className="flex w-full items-center justify-between gap-6 px-6 py-6 text-left hover:bg-zinc-50/80 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:hover:bg-zinc-800/40"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
