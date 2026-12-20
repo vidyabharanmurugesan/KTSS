@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   CheckCircle2,
   Loader2,
@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import {useCatalog} from '../context/CatalogContext';
-import {ServiceItem, SoftwareProduct} from '../types';
+import {HomeMetrics, ServiceItem, SoftwareProduct} from '../types';
 
 const INPUT_CLASS =
   'mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950';
@@ -1015,6 +1015,383 @@ export const ProductsManager: React.FC = () => {
           ))
         )}
       </div>
+    </div>
+  );
+};
+
+export const HomeMetricsManager: React.FC = () => {
+  const {
+    homeMetrics,
+    homeMetricsFromCloud,
+    products,
+    saveHomeMetrics,
+    restoreDefaultHomeMetrics,
+  } = useCatalog();
+
+  const [draft, setDraft] = useState<HomeMetrics>(homeMetrics);
+  const [saving, setSaving] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    setDraft(homeMetrics);
+  }, [homeMetrics]);
+
+  const updateField = (key: keyof HomeMetrics, value: string) => {
+    setDraft((prev) => ({...prev, [key]: value}));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setError('');
+    setNotice('');
+
+    if (
+      !draft.systemsValue.trim() ||
+      !draft.systemsLabel.trim() ||
+      !draft.availabilityValue.trim() ||
+      !draft.availabilityLabel.trim() ||
+      !draft.productsSuffix.trim() ||
+      !draft.productsLabel.trim() ||
+      !draft.sprintValue.trim() ||
+      !draft.sprintLabel.trim()
+    ) {
+      setError('Please complete all metric values and descriptions before saving.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveHomeMetrics(draft);
+      setNotice('Homepage metrics saved. Changes are now live on the Home page.');
+    } catch (err) {
+      setError(formatSaveError(err, 'Unable to save homepage metrics. Please retry.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    setRestoring(true);
+    setError('');
+    setNotice('');
+    try {
+      await restoreDefaultHomeMetrics();
+      setNotice('Restored the default homepage metrics.');
+      setConfirmRestore(false);
+    } catch (err) {
+      setError(formatSaveError(err, 'Unable to restore default homepage metrics.'));
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const previewSuffix = draft.productsSuffix.trim() || 'Core';
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center dark:border-zinc-800 dark:bg-zinc-900">
+        <div>
+          <h2 className="font-display text-base font-semibold text-zinc-950 dark:text-zinc-50">
+            Manage Homepage Metrics
+          </h2>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            {homeMetricsFromCloud
+              ? 'Updates sync immediately to the 4-column stats bar on the Home page.'
+              : 'Showing built-in defaults. Saving stores your custom figures in Firestore.'}{' '}
+            The product count updates automatically from your live Products list ({products.length}).
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {confirmRestore ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-zinc-600 dark:text-zinc-400">Restore defaults?</span>
+              <button
+                type="button"
+                disabled={restoring}
+                onClick={() => void handleRestore()}
+                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+              >
+                {restoring ? 'Restoring...' : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmRestore(false)}
+                className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmRestore(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 whitespace-nowrap shrink-0 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Restore Defaults</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Live Preview Strip */}
+      <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+          Live Homepage Preview
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-4 border-y border-zinc-200 py-6 md:grid-cols-4 dark:border-zinc-800">
+          <div>
+            <p className="font-mono-num text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {draft.systemsValue || '—'}
+            </p>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              {draft.systemsLabel || '—'}
+            </p>
+          </div>
+          <div>
+            <p className="font-mono-num text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {draft.availabilityValue || '—'}
+            </p>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              {draft.availabilityLabel || '—'}
+            </p>
+          </div>
+          <div>
+            <p className="font-mono-num text-2xl font-semibold text-blue-700 dark:text-blue-400">
+              {products.length} {previewSuffix}
+            </p>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              {draft.productsLabel || '—'}
+            </p>
+          </div>
+          <div>
+            <p className="font-mono-num text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {draft.sprintValue || '—'}
+            </p>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              {draft.sprintLabel || '—'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+        >
+          {error}
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSave}
+        className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      >
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {/* KPI 1 */}
+          <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              Stat 1 — Production Systems
+            </p>
+            <div>
+              <label htmlFor="metric-sys-val" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Value *
+              </label>
+              <input
+                id="metric-sys-val"
+                type="text"
+                required
+                maxLength={40}
+                value={draft.systemsValue}
+                onChange={(e) => updateField('systemsValue', e.target.value)}
+                placeholder="48+"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label htmlFor="metric-sys-lbl" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Description *
+              </label>
+              <input
+                id="metric-sys-lbl"
+                type="text"
+                required
+                maxLength={120}
+                value={draft.systemsLabel}
+                onChange={(e) => updateField('systemsLabel', e.target.value)}
+                placeholder="Web, Android & AI systems in production"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+
+          {/* KPI 2 */}
+          <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              Stat 2 — Service Availability
+            </p>
+            <div>
+              <label htmlFor="metric-avail-val" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Value *
+              </label>
+              <input
+                id="metric-avail-val"
+                type="text"
+                required
+                maxLength={40}
+                value={draft.availabilityValue}
+                onChange={(e) => updateField('availabilityValue', e.target.value)}
+                placeholder="99.98%"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label htmlFor="metric-avail-lbl" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Description *
+              </label>
+              <input
+                id="metric-avail-lbl"
+                type="text"
+                required
+                maxLength={120}
+                value={draft.availabilityLabel}
+                onChange={(e) => updateField('availabilityLabel', e.target.value)}
+                placeholder="Measured annual service availability"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+
+          {/* KPI 3 — Automatic Product Count */}
+          <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/60 dark:bg-blue-950/20">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                Stat 3 — Core Products (Auto Count)
+              </p>
+              <span className="font-mono-num text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                Auto: {products.length} {previewSuffix}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="metric-prod-count" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Live Count (Auto)
+                </label>
+                <input
+                  id="metric-prod-count"
+                  type="text"
+                  readOnly
+                  value={`${products.length}`}
+                  className={`${INPUT_CLASS} cursor-not-allowed opacity-75`}
+                />
+              </div>
+              <div>
+                <label htmlFor="metric-prod-suffix" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Label Suffix *
+                </label>
+                <input
+                  id="metric-prod-suffix"
+                  type="text"
+                  required
+                  maxLength={24}
+                  value={draft.productsSuffix}
+                  onChange={(e) => updateField('productsSuffix', e.target.value)}
+                  placeholder="Core"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="metric-prod-lbl" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Description *
+              </label>
+              <input
+                id="metric-prod-lbl"
+                type="text"
+                required
+                maxLength={120}
+                value={draft.productsLabel}
+                onChange={(e) => updateField('productsLabel', e.target.value)}
+                placeholder="Developed software products in release"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+              Add or remove items in the Products tab and this number changes automatically.
+            </p>
+          </div>
+
+          {/* KPI 4 */}
+          <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              Stat 4 — Sprint Cadence
+            </p>
+            <div>
+              <label htmlFor="metric-sprint-val" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Value *
+              </label>
+              <input
+                id="metric-sprint-val"
+                type="text"
+                required
+                maxLength={40}
+                value={draft.sprintValue}
+                onChange={(e) => updateField('sprintValue', e.target.value)}
+                placeholder="14 Days"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div>
+              <label htmlFor="metric-sprint-lbl" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Description *
+              </label>
+              <input
+                id="metric-sprint-lbl"
+                type="text"
+                required
+                maxLength={120}
+                value={draft.sprintLabel}
+                onChange={(e) => updateField('sprintLabel', e.target.value)}
+                placeholder="Predictable sprint delivery cadence"
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Saving...</span>
+              </>
+            ) : (
+              <>
+                <Save className="h-3.5 w-3.5" />
+                <span>Save Metrics</span>
+              </>
+            )}
+          </button>
+        </div>
+      </form>
     </div>
   );
 };

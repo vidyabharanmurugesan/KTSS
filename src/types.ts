@@ -67,3 +67,14 @@ export interface ProcessPhase {
   clientRole: string;
   exitGate: string;
 }
+
+export interface HomeMetrics {
+  systemsValue: string;
+  systemsLabel: string;
+  availabilityValue: string;
+  availabilityLabel: string;
+  productsSuffix: string;
+  productsLabel: string;
+  sprintValue: string;
+  sprintLabel: string;
+}

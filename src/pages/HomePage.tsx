@@ -35,7 +35,7 @@ const QUICK_SCOPES = [
 ];
 
 export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
-  const {services, products} = useCatalog();
+  const {services, products, homeMetrics} = useCatalog();
   const [selectedScopeId, setSelectedScopeId] = useState(QUICK_SCOPES[0].id);
   const activeScope = QUICK_SCOPES.find((s) => s.id === selectedScopeId) ?? QUICK_SCOPES[0];
   const primaryService = services[0];
@@ -165,34 +165,34 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
           <div className="mt-12 grid grid-cols-2 gap-4 border-y border-zinc-200 py-8 md:grid-cols-4 dark:border-zinc-800">
             <div>
               <p className="font-mono-num text-2xl font-semibold text-zinc-950 md:text-3xl dark:text-zinc-50">
-                48+
+                {homeMetrics.systemsValue}
               </p>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                Web, Android &amp; AI systems in production
+                {homeMetrics.systemsLabel}
               </p>
             </div>
             <div>
               <p className="font-mono-num text-2xl font-semibold text-zinc-950 md:text-3xl dark:text-zinc-50">
-                99.98%
+                {homeMetrics.availabilityValue}
               </p>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                Measured annual service availability
+                {homeMetrics.availabilityLabel}
               </p>
             </div>
             <div>
               <p className="font-mono-num text-2xl font-semibold text-zinc-950 md:text-3xl dark:text-zinc-50">
-                3 Core
+                {products.length} {homeMetrics.productsSuffix}
               </p>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                Developed software products in release
+                {homeMetrics.productsLabel}
               </p>
             </div>
             <div>
               <p className="font-mono-num text-2xl font-semibold text-zinc-950 md:text-3xl dark:text-zinc-50">
-                14 Days
+                {homeMetrics.sprintValue}
               </p>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                Predictable sprint delivery cadence
+                {homeMetrics.sprintLabel}
               </p>
             </div>
           </div>

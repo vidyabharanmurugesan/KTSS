@@ -243,6 +243,77 @@
         }
       },
       "required": ["email", "addedAt"]
+    },
+    "HomeMetrics": {
+      "title": "HomeMetrics",
+      "description": "Public homepage KPI strip managed exclusively by verified admins; product core count is automatically derived from the products collection.",
+      "type": "object",
+      "properties": {
+        "systemsValue": {
+          "type": "string",
+          "description": "Headline value for production systems count (e.g., 48+).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "systemsLabel": {
+          "type": "string",
+          "description": "Supporting label for production systems count.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "availabilityValue": {
+          "type": "string",
+          "description": "Headline value for service availability (e.g., 99.98%).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "availabilityLabel": {
+          "type": "string",
+          "description": "Supporting label for service availability.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "productsSuffix": {
+          "type": "string",
+          "description": "Suffix displayed after the automatic live product count (e.g., Core).",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "productsLabel": {
+          "type": "string",
+          "description": "Supporting label for developed software products count.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sprintValue": {
+          "type": "string",
+          "description": "Headline value for delivery cadence (e.g., 14 Days).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "sprintLabel": {
+          "type": "string",
+          "description": "Supporting label for delivery cadence.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the metrics were last updated."
+        }
+      },
+      "required": [
+        "systemsValue",
+        "systemsLabel",
+        "availabilityValue",
+        "availabilityLabel",
+        "productsSuffix",
+        "productsLabel",
+        "sprintValue",
+        "sprintLabel",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -269,6 +340,12 @@
         "$ref": "#/entities/AdminMember"
       },
       "description": "Admin role membership lookup collection managed only out-of-band via Firebase Console."
+    },
+    "/siteMetrics/{metricId}": {
+      "schema": {
+        "$ref": "#/entities/HomeMetrics"
+      },
+      "description": "Publicly readable homepage KPI strip editable exclusively by verified admins."
     }
   }
 }

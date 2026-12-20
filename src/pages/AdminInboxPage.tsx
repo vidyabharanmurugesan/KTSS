@@ -20,6 +20,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
+  BarChart3,
   CheckCircle2,
   ExternalLink,
   Forward,
@@ -38,7 +39,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import {ProductsManager, ServicesManager} from '../components/CatalogManager';
+import {HomeMetricsManager, ProductsManager, ServicesManager} from '../components/CatalogManager';
 import {
   GmailComposeDraft,
   GmailComposeModal,
@@ -84,7 +85,7 @@ interface StoredInquiry {
   createdAt?: Timestamp | null;
 }
 
-type InboxTab = 'inquiries' | 'services' | 'products' | 'gmail';
+type InboxTab = 'inquiries' | 'services' | 'products' | 'metrics' | 'gmail';
 type StatusFilter = 'all' | RequestStatus;
 
 const STATUS_OPTIONS: RequestStatus[] = ['new', 'reviewed', 'replied', 'archived'];
@@ -600,7 +601,7 @@ export const AdminInboxPage: React.FC = () => {
               Received Inquiries &amp; Catalog
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-              Review Contact submissions, edit live Services and Products across the website, or
+              Review Contact submissions, edit live Services, Products, and homepage metrics, or
               reply directly from {COMPANY_EMAIL}.
             </p>
           </div>
@@ -688,6 +689,18 @@ export const AdminInboxPage: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('metrics')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === 'metrics'
+                  ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50'
+                  : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
+              }`}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              <span>Metrics</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('gmail')}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === 'gmail'
@@ -760,6 +773,8 @@ export const AdminInboxPage: React.FC = () => {
           <ServicesManager />
         ) : activeTab === 'products' ? (
           <ProductsManager />
+        ) : activeTab === 'metrics' ? (
+          <HomeMetricsManager />
         ) : activeTab === 'gmail' ? (
           !gmailToken ? (
             <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-14 text-center dark:border-zinc-800 dark:bg-zinc-900">

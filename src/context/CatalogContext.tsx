@@ -10,9 +10,9 @@ import {
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
-import {DEVELOPED_PRODUCTS, SERVICES} from '../data/companyData';
+import {DEFAULT_HOME_METRICS, DEVELOPED_PRODUCTS, SERVICES} from '../data/companyData';
 import {db, handleFirestoreError, OperationType} from '../firebase';
-import {ServiceItem, SoftwareProduct} from '../types';
+import {HomeMetrics, ServiceItem, SoftwareProduct} from '../types';
 
 export type ServiceInput = Omit<ServiceItem, 'id'> & {id?: string};
 export type ProductInput = Omit<SoftwareProduct, 'id'> & {id?: string};
@@ -20,8 +20,10 @@ export type ProductInput = Omit<SoftwareProduct, 'id'> & {id?: string};
 interface CatalogContextValue {
   services: ServiceItem[];
   products: SoftwareProduct[];
+  homeMetrics: HomeMetrics;
   servicesFromCloud: boolean;
   productsFromCloud: boolean;
+  homeMetricsFromCloud: boolean;
   catalogLoading: boolean;
   saveService: (input: ServiceInput) => Promise<void>;
   deleteService: (id: string) => Promise<void>;
@@ -29,6 +31,8 @@ interface CatalogContextValue {
   saveProduct: (input: ProductInput) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   restoreDefaultProducts: () => Promise<void>;
+  saveHomeMetrics: (input: HomeMetrics) => Promise<void>;
+  restoreDefaultHomeMetrics: () => Promise<void>;
 }
 
 const CatalogContext = createContext<CatalogContextValue | null>(null);
@@ -89,6 +93,23 @@ function normalizeProductPayload(input: ProductInput) {
   };
 }
 
+function normalizeHomeMetricsPayload(input: HomeMetrics) {
+  return {
+    systemsValue: input.systemsValue.trim().slice(0, 40) || DEFAULT_HOME_METRICS.systemsValue,
+    systemsLabel: input.systemsLabel.trim().slice(0, 120) || DEFAULT_HOME_METRICS.systemsLabel,
+    availabilityValue:
+      input.availabilityValue.trim().slice(0, 40) || DEFAULT_HOME_METRICS.availabilityValue,
+    availabilityLabel:
+      input.availabilityLabel.trim().slice(0, 120) || DEFAULT_HOME_METRICS.availabilityLabel,
+    productsSuffix:
+      input.productsSuffix.trim().slice(0, 24) || DEFAULT_HOME_METRICS.productsSuffix,
+    productsLabel: input.productsLabel.trim().slice(0, 120) || DEFAULT_HOME_METRICS.productsLabel,
+    sprintValue: input.sprintValue.trim().slice(0, 40) || DEFAULT_HOME_METRICS.sprintValue,
+    sprintLabel: input.sprintLabel.trim().slice(0, 120) || DEFAULT_HOME_METRICS.sprintLabel,
+    updatedAt: serverTimestamp(),
+  };
+}
+
 function sortServices(list: ServiceItem[]): ServiceItem[] {
   return [...list].sort((a, b) => {
     const numA = parseInt(a.number, 10);
@@ -107,8 +128,10 @@ function sortProducts(list: SoftwareProduct[]): SoftwareProduct[] {
 export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
   const [cloudServices, setCloudServices] = useState<ServiceItem[] | null>(null);
   const [cloudProducts, setCloudProducts] = useState<SoftwareProduct[] | null>(null);
+  const [cloudMetrics, setCloudMetrics] = useState<HomeMetrics | null>(null);
   const [servicesLoaded, setServicesLoaded] = useState(false);
   const [productsLoaded, setProductsLoaded] = useState(false);
+  const [metricsLoaded, setMetricsLoaded] = useState(false);
 
   useEffect(() => {
     const servicesQuery = query(collection(db, 'services'), limit(50));
@@ -186,16 +209,70 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       },
     );
 
+    const metricsRef = doc(db, 'siteMetrics', 'home');
+    const unsubscribeMetrics = onSnapshot(
+      metricsRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setCloudMetrics(null);
+        } else {
+          const data = snap.data() as Partial<HomeMetrics>;
+          setCloudMetrics({
+            systemsValue:
+              typeof data.systemsValue === 'string' && data.systemsValue.trim()
+                ? data.systemsValue
+                : DEFAULT_HOME_METRICS.systemsValue,
+            systemsLabel:
+              typeof data.systemsLabel === 'string' && data.systemsLabel.trim()
+                ? data.systemsLabel
+                : DEFAULT_HOME_METRICS.systemsLabel,
+            availabilityValue:
+              typeof data.availabilityValue === 'string' && data.availabilityValue.trim()
+                ? data.availabilityValue
+                : DEFAULT_HOME_METRICS.availabilityValue,
+            availabilityLabel:
+              typeof data.availabilityLabel === 'string' && data.availabilityLabel.trim()
+                ? data.availabilityLabel
+                : DEFAULT_HOME_METRICS.availabilityLabel,
+            productsSuffix:
+              typeof data.productsSuffix === 'string' && data.productsSuffix.trim()
+                ? data.productsSuffix
+                : DEFAULT_HOME_METRICS.productsSuffix,
+            productsLabel:
+              typeof data.productsLabel === 'string' && data.productsLabel.trim()
+                ? data.productsLabel
+                : DEFAULT_HOME_METRICS.productsLabel,
+            sprintValue:
+              typeof data.sprintValue === 'string' && data.sprintValue.trim()
+                ? data.sprintValue
+                : DEFAULT_HOME_METRICS.sprintValue,
+            sprintLabel:
+              typeof data.sprintLabel === 'string' && data.sprintLabel.trim()
+                ? data.sprintLabel
+                : DEFAULT_HOME_METRICS.sprintLabel,
+          });
+        }
+        setMetricsLoaded(true);
+      },
+      (err) => {
+        console.warn('Could not sync homepage metrics:', err);
+        setMetricsLoaded(true);
+      },
+    );
+
     return () => {
       unsubscribeServices();
       unsubscribeProducts();
+      unsubscribeMetrics();
     };
   }, []);
 
   const services = cloudServices ?? SERVICES;
   const products = cloudProducts ?? DEVELOPED_PRODUCTS;
+  const homeMetrics = cloudMetrics ?? DEFAULT_HOME_METRICS;
   const servicesFromCloud = cloudServices !== null;
   const productsFromCloud = cloudProducts !== null;
+  const homeMetricsFromCloud = cloudMetrics !== null;
 
   const saveService = useCallback(
     async (input: ServiceInput) => {
@@ -352,33 +429,61 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
     }
   }, [products]);
 
+  const saveHomeMetrics = useCallback(async (input: HomeMetrics) => {
+    try {
+      await setDoc(doc(db, 'siteMetrics', 'home'), normalizeHomeMetricsPayload(input));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteMetrics/home');
+    }
+  }, []);
+
+  const restoreDefaultHomeMetrics = useCallback(async () => {
+    try {
+      await setDoc(
+        doc(db, 'siteMetrics', 'home'),
+        normalizeHomeMetricsPayload(DEFAULT_HOME_METRICS),
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteMetrics/home');
+    }
+  }, []);
+
   const value = useMemo<CatalogContextValue>(
     () => ({
       services,
       products,
+      homeMetrics,
       servicesFromCloud,
       productsFromCloud,
-      catalogLoading: !servicesLoaded || !productsLoaded,
+      homeMetricsFromCloud,
+      catalogLoading: !servicesLoaded || !productsLoaded || !metricsLoaded,
       saveService,
       deleteService,
       restoreDefaultServices,
       saveProduct,
       deleteProduct,
       restoreDefaultProducts,
+      saveHomeMetrics,
+      restoreDefaultHomeMetrics,
     }),
     [
       services,
       products,
+      homeMetrics,
       servicesFromCloud,
       productsFromCloud,
+      homeMetricsFromCloud,
       servicesLoaded,
       productsLoaded,
+      metricsLoaded,
       saveService,
       deleteService,
       restoreDefaultServices,
       saveProduct,
       deleteProduct,
       restoreDefaultProducts,
+      saveHomeMetrics,
+      restoreDefaultHomeMetrics,
     ],
   );
 

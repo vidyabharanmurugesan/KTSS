@@ -1,7 +1,18 @@
-import {CaseStudy, ProcessPhase, ServiceItem, SoftwareProduct} from '../types';
+import {CaseStudy, HomeMetrics, ProcessPhase, ServiceItem, SoftwareProduct} from '../types';
 
 export const ASSETS = {
   aboutTeam: '/src/assets/images/about_team_studio_1797065658336.jpg',
+};
+
+export const DEFAULT_HOME_METRICS: HomeMetrics = {
+  systemsValue: '48+',
+  systemsLabel: 'Web, Android & AI systems in production',
+  availabilityValue: '99.98%',
+  availabilityLabel: 'Measured annual service availability',
+  productsSuffix: 'Core',
+  productsLabel: 'Developed software products in release',
+  sprintValue: '14 Days',
+  sprintLabel: 'Predictable sprint delivery cadence',
 };
 
 export const SERVICES: ServiceItem[] = [

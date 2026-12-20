@@ -180,6 +180,40 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHomeMetrics(data) {
+      return data.keys().hasAll([
+          'systemsValue',
+          'systemsLabel',
+          'availabilityValue',
+          'availabilityLabel',
+          'productsSuffix',
+          'productsLabel',
+          'sprintValue',
+          'sprintLabel',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'systemsValue',
+          'systemsLabel',
+          'availabilityValue',
+          'availabilityLabel',
+          'productsSuffix',
+          'productsLabel',
+          'sprintValue',
+          'sprintLabel',
+          'updatedAt'
+        ])
+        && data.systemsValue is string && data.systemsValue.size() >= 1 && data.systemsValue.size() <= 40
+        && data.systemsLabel is string && data.systemsLabel.size() >= 1 && data.systemsLabel.size() <= 120
+        && data.availabilityValue is string && data.availabilityValue.size() >= 1 && data.availabilityValue.size() <= 40
+        && data.availabilityLabel is string && data.availabilityLabel.size() >= 1 && data.availabilityLabel.size() <= 120
+        && data.productsSuffix is string && data.productsSuffix.size() >= 1 && data.productsSuffix.size() <= 24
+        && data.productsLabel is string && data.productsLabel.size() >= 1 && data.productsLabel.size() <= 120
+        && data.sprintValue is string && data.sprintValue.size() >= 1 && data.sprintValue.size() <= 40
+        && data.sprintLabel is string && data.sprintLabel.size() >= 1 && data.sprintLabel.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
     // Admin membership lookup (managed strictly out-of-band via Firebase Console)
     match /admins/{userId} {
       allow get: if isAdmin() && isValidId(userId);
@@ -207,6 +241,17 @@ service cloud.firestore {
         && isValidProduct(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Publicly readable homepage KPI strip (singleton 'home' doc, editable exclusively by verified admins)
+    match /siteMetrics/{metricId} {
+      allow get: if metricId == 'home';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && metricId == 'home'
+        && isValidHomeMetrics(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && metricId == 'home';
     }
 
     // Public project & product inquiries (write-only for visitors; full triage for verified admins)
