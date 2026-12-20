@@ -5,7 +5,8 @@ import {HeroGridVfx} from '../components/HeroGridVfx';
 import {ProcessSection} from '../components/ProcessSection';
 import {Reveal} from '../components/Reveal';
 import {SpotlightCard} from '../components/SpotlightCard';
-import {CASE_STUDIES, DEVELOPED_PRODUCTS, SERVICES} from '../data/companyData';
+import {useCatalog} from '../context/CatalogContext';
+import {CASE_STUDIES} from '../data/companyData';
 import {PageRoute} from '../types';
 
 interface HomePageProps {
@@ -34,8 +35,12 @@ const QUICK_SCOPES = [
 ];
 
 export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
+  const {services, products} = useCatalog();
   const [selectedScopeId, setSelectedScopeId] = useState(QUICK_SCOPES[0].id);
   const activeScope = QUICK_SCOPES.find((s) => s.id === selectedScopeId) ?? QUICK_SCOPES[0];
+  const primaryService = services[0];
+  const secondaryService = services[1];
+  const remainingServices = services.slice(2);
 
   return (
     <div className="space-y-24 pb-24">
@@ -108,11 +113,11 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
                 Core Engineering Practices
               </p>
               <h2 className="font-display mt-2 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-                Five specialized delivery tracks
+                {services.length} specialized delivery tracks
               </h2>
 
               <div className="mt-5 divide-y divide-zinc-200 dark:divide-zinc-800">
-                {SERVICES.map((service, idx) => (
+                {services.map((service, idx) => (
                   <motion.button
                     key={service.id}
                     type="button"
@@ -212,89 +217,93 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
               onClick={() => onNavigate('services')}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-900 hover:text-blue-700 whitespace-nowrap shrink-0 dark:text-zinc-100 dark:hover:text-blue-400"
             >
-              <span>Inspect all 5 services</span>
+              <span>Inspect all {services.length} services</span>
               <ArrowUpRight className="h-4 w-4" />
             </motion.button>
           </div>
         </Reveal>
 
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {/* Marquee Col-Span-2 Card: Web Application */}
-          <Reveal className="md:col-span-2" delay={0.04}>
-            <motion.div
-              whileHover={{y: -3}}
-              transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-              className="h-full"
-            >
-              <SpotlightCard className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-7 dark:border-zinc-800 dark:bg-zinc-900/95">
-              <div>
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  {SERVICES[0].number}. Primary Practice · {SERVICES[0].timeline}
-                </p>
-                <h3 className="font-display mt-3 text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
-                  {SERVICES[0].title}
-                </h3>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  {SERVICES[0].summary}
-                </p>
-                <ul className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  {SERVICES[0].deliverables.map((item) => (
-                    <li
-                      key={item}
-                      className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300"
-                    >
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          {/* Marquee Col-Span-2 Card */}
+          {primaryService && (
+            <Reveal className="md:col-span-2" delay={0.04}>
+              <motion.div
+                whileHover={{y: -3}}
+                transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+                className="h-full"
+              >
+                <SpotlightCard className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white/95 p-7 dark:border-zinc-800 dark:bg-zinc-900/95">
+                <div>
+                  <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    {primaryService.number}. Primary Practice · {primaryService.timeline}
+                  </p>
+                  <h3 className="font-display mt-3 text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+                    {primaryService.title}
+                  </h3>
+                  <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    {primaryService.summary}
+                  </p>
+                  <ul className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {primaryService.deliverables.map((item, idx) => (
+                      <li
+                        key={`${primaryService.id}-del-${idx}`}
+                        className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300"
+                      >
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Verified impact: {SERVICES[0].outcomeMetric}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('services')}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline whitespace-nowrap shrink-0 dark:text-blue-400"
-                >
-                  <span>View deliverables</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              </SpotlightCard>
-            </motion.div>
-          </Reveal>
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+                  <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Verified impact: {primaryService.outcomeMetric}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('services')}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline whitespace-nowrap shrink-0 dark:text-blue-400"
+                  >
+                    <span>View deliverables</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                </SpotlightCard>
+              </motion.div>
+            </Reveal>
+          )}
 
-          {/* Website Card */}
-          <Reveal delay={0.08}>
-            <motion.div
-              whileHover={{y: -3}}
-              transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-              className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-              <div>
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  {SERVICES[1].number}. {SERVICES[1].timeline}
-                </p>
-                <h3 className="font-display mt-2 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-                  {SERVICES[1].title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  {SERVICES[1].summary}
-                </p>
-              </div>
-              <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                  {SERVICES[1].outcomeMetric}
-                </p>
-              </div>
-            </motion.div>
-          </Reveal>
+          {/* Secondary Card */}
+          {secondaryService && (
+            <Reveal delay={0.08}>
+              <motion.div
+                whileHover={{y: -3}}
+                transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+                className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                <div>
+                  <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    {secondaryService.number}. {secondaryService.timeline}
+                  </p>
+                  <h3 className="font-display mt-2 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
+                    {secondaryService.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    {secondaryService.summary}
+                  </p>
+                </div>
+                <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {secondaryService.outcomeMetric}
+                  </p>
+                </div>
+              </motion.div>
+            </Reveal>
+          )}
 
-          {/* Bottom 3 Cards: Android Mobile Application, AI Models, AI Agents */}
-          {SERVICES.slice(2, 5).map((service, idx) => (
+          {/* Remaining Service Cards */}
+          {remainingServices.map((service, idx) => (
             <Reveal key={service.id} delay={0.05 + idx * 0.05}>
               <motion.div
                 whileHover={{y: -3}}
@@ -349,7 +358,7 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
             </div>
 
             <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-3">
-              {DEVELOPED_PRODUCTS.map((product) => (
+              {products.map((product) => (
                 <motion.div
                   key={product.id}
                   whileHover={{y: -3}}
@@ -500,13 +509,6 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
                           <span>Continue with This Track</span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </motion.button>
-                        <button
-                          type="button"
-                          onClick={() => onNavigate('careers')}
-                          className="text-xs font-medium text-zinc-600 hover:text-zinc-950 whitespace-nowrap shrink-0 dark:text-zinc-400 dark:hover:text-zinc-100"
-                        >
-                          Looking for a role? View Careers
-                        </button>
                       </div>
                     </motion.div>
                   </AnimatePresence>

@@ -12,6 +12,7 @@ import {Footer} from './components/Footer';
 import {LoadingScreen} from './components/LoadingScreen';
 import {Navbar} from './components/Navbar';
 import {ThemeFab} from './components/ThemeFab';
+import {CatalogProvider} from './context/CatalogContext';
 import {HomePage} from './pages/HomePage';
 import {PageRoute} from './types';
 
@@ -23,9 +24,6 @@ const ProductsPage = lazy(() =>
 );
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({default: m.AboutPage})),
-);
-const CareersPage = lazy(() =>
-  import('./pages/CareersPage').then((m) => ({default: m.CareersPage})),
 );
 const ContactPage = lazy(() =>
   import('./pages/ContactPage').then((m) => ({default: m.ContactPage})),
@@ -39,7 +37,6 @@ const VALID_ROUTES: PageRoute[] = [
   'services',
   'products',
   'about',
-  'careers',
   'contact',
   'inbox',
 ];
@@ -108,7 +105,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-zinc-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
+      <CatalogProvider>
+        <div className="relative min-h-screen bg-zinc-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
         <AmbientBackdrop />
         <LoadingScreen visible={showLoader} onComplete={handleLoaderComplete} />
 
@@ -142,7 +140,6 @@ export default function App() {
                   {currentPage === 'services' && <ServicesPage onNavigate={handleNavigate} />}
                   {currentPage === 'products' && <ProductsPage onNavigate={handleNavigate} />}
                   {currentPage === 'about' && <AboutPage onNavigate={handleNavigate} />}
-                  {currentPage === 'careers' && <CareersPage />}
                   {currentPage === 'contact' && <ContactPage initialTopic={contactTopic} />}
                   {currentPage === 'inbox' && <AdminInboxPage />}
                 </Suspense>
@@ -155,7 +152,8 @@ export default function App() {
 
         <ThemeFab isDark={isDark} onToggle={toggleTheme} />
         <CustomerChatbot onNavigate={handleNavigate} loaderActive={showLoader} />
-      </div>
+        </div>
+      </CatalogProvider>
     </MotionConfig>
   );
 }

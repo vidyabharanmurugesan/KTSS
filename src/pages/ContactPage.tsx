@@ -23,6 +23,7 @@ const TOPIC_OPTIONS = [
 
 const BUDGET_RANGES = ['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[+0-9()\s-]+$/;
 
 function createReferenceCode(prefix: string): string {
   const timePart = Date.now().toString(36).toUpperCase().slice(-5);
@@ -34,13 +35,17 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [topic, setTopic] = useState(initialTopic || TOPIC_OPTIONS[0]);
   const [budget, setBudget] = useState(BUDGET_RANGES[1]);
   const [message, setMessage] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState<ContactSubmission | null>(null);
-  const [emailStatus, setEmailStatus] = useState<'sent' | 'not_configured' | 'failed' | null>(null);
+  const [emailStatus, setEmailStatus] = useState<
+    'sent' | 'not_configured' | 'auth_failed' | 'failed' | null
+  >(null);
+  const [autoReplySent, setAutoReplySent] = useState(false);
 
   const [history, setHistory] = useState<ContactSubmission[]>(() => {
     try {
@@ -73,6 +78,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
     const trimmedName = name.trim();
     const trimmedCompany = company.trim() || 'Independent';
     const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const phoneDigits = trimmedPhone.replace(/\D/g, '');
     const trimmedTopic = (topic.trim() || TOPIC_OPTIONS[0]).slice(0, 120);
     const trimmedMessage = message.trim();
 
@@ -86,6 +93,19 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
     }
     if (!EMAIL_REGEX.test(trimmedEmail) || trimmedEmail.length > 160) {
       setErrorMsg('Please enter a valid work or personal email.');
+      return;
+    }
+    if (!trimmedPhone) {
+      setErrorMsg('Please enter your contact number.');
+      return;
+    }
+    if (
+      !PHONE_REGEX.test(trimmedPhone) ||
+      trimmedPhone.length > 40 ||
+      phoneDigits.length < 7 ||
+      phoneDigits.length > 15
+    ) {
+      setErrorMsg('Please enter a valid contact number (7 to 15 digits).');
       return;
     }
     if (!BUDGET_RANGES.includes(budget)) {
@@ -112,6 +132,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
           name: trimmedName,
           company: trimmedCompany,
           email: trimmedEmail,
+          phone: trimmedPhone,
           topic: trimmedTopic,
           budget,
           message: trimmedMessage,
@@ -127,6 +148,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
         name: trimmedName,
         company: trimmedCompany,
         email: trimmedEmail,
+        phone: trimmedPhone,
         topic: trimmedTopic,
         budget,
         message: trimmedMessage,
@@ -136,7 +158,8 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
         }),
       };
 
-      let nextEmailStatus: 'sent' | 'not_configured' | 'failed' = 'failed';
+      let nextEmailStatus: 'sent' | 'not_configured' | 'auth_failed' | 'failed' = 'failed';
+      let nextAutoReplySent = false;
       try {
         const notifyRes = await fetch('/api/notify', {
           method: 'POST',
@@ -147,6 +170,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
             name: trimmedName,
             company: trimmedCompany,
             email: trimmedEmail,
+            phone: trimmedPhone,
             topic: trimmedTopic,
             budget,
             message: trimmedMessage,
@@ -154,12 +178,16 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
         });
         const notifyData = (await notifyRes.json().catch(() => null)) as {
           sent?: boolean;
+          autoReplySent?: boolean;
           reason?: string;
         } | null;
         if (notifyRes.ok && notifyData?.sent) {
           nextEmailStatus = 'sent';
+          nextAutoReplySent = Boolean(notifyData?.autoReplySent);
         } else if (notifyData?.reason === 'not_configured') {
           nextEmailStatus = 'not_configured';
+        } else if (notifyData?.reason === 'auth_failed') {
+          nextEmailStatus = 'auth_failed';
         }
       } catch {
         nextEmailStatus = 'failed';
@@ -167,10 +195,12 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
 
       setHistory((prev) => [submission, ...prev].slice(0, 5));
       setEmailStatus(nextEmailStatus);
+      setAutoReplySent(nextAutoReplySent);
       setConfirmed(submission);
       setName('');
       setCompany('');
       setEmail('');
+      setPhone('');
       setMessage('');
     } catch (err) {
       let detail = '';
@@ -193,7 +223,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
   const buildMailtoHref = (item: ContactSubmission) => {
     const subject = encodeURIComponent(`[${item.id}] ${item.topic} — ${item.company}`);
     const body = encodeURIComponent(
-      `Reference: ${item.id}\nName: ${item.name}\nCompany: ${item.company}\nEmail: ${item.email}\nTopic: ${item.topic}\nBudget: ${item.budget}\n\nProject Details:\n${item.message}`,
+      `Reference: ${item.id}\nName: ${item.name}\nCompany: ${item.company}\nEmail: ${item.email}\nContact Number: ${item.phone}\nTopic: ${item.topic}\nBudget: ${item.budget}\n\nProject Details:\n${item.message}`,
     );
     return `mailto:${COMPANY_EMAIL}?subject=${subject}&body=${body}`;
   };
@@ -307,28 +337,24 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                       <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                       <div>
                         <h2 className="font-display text-lg font-semibold text-emerald-950 dark:text-emerald-100">
-                          Inquiry Delivered · Reference {confirmed.id}
+                          Your Response Has Been Received · {confirmed.id}
                         </h2>
                         <p className="mt-2 text-sm leading-relaxed text-emerald-900 dark:text-emerald-200">
                           Thank you, {confirmed.name}. Your inquiry regarding{' '}
-                          <strong>{confirmed.topic}</strong> ({confirmed.budget}) has been saved to
-                          our team inbox
-                          {emailStatus === 'sent' ? (
-                            <>
-                              {' '}
-                              and emailed automatically to <strong>{COMPANY_EMAIL}</strong>
-                            </>
-                          ) : null}
-                          . We will reply to <strong>{confirmed.email}</strong> within one business
-                          day.
+                          <strong>{confirmed.topic}</strong> ({confirmed.budget}) has been received.
+                          We will contact you soon through email at{' '}
+                          <strong>{confirmed.email}</strong> (typically within one business day).
                         </p>
-                        {emailStatus !== 'sent' && (
-                          <p className="mt-2 text-xs text-emerald-800/90 dark:text-emerald-300/90">
-                            {emailStatus === 'not_configured'
-                              ? 'Note: Automatic email forwarding is not configured yet—your request is safely stored in the Admin Inbox, or you can send a copy below.'
-                              : 'Note: Automatic email forwarding could not complete right now—your request is safely stored in the Admin Inbox, or you can send a copy below.'}
+                        {autoReplySent ? (
+                          <p className="mt-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                            A confirmation receipt has also been sent automatically to{' '}
+                            <strong>{confirmed.email}</strong>.
                           </p>
-                        )}
+                        ) : emailStatus === 'sent' ? (
+                          <p className="mt-2 text-xs text-emerald-800/90 dark:text-emerald-300/90">
+                            Our team at <strong>{COMPANY_EMAIL}</strong> has been notified.
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                     <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -338,6 +364,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                         onClick={() => {
                           setConfirmed(null);
                           setEmailStatus(null);
+                          setAutoReplySent(false);
                         }}
                         className="rounded-lg bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-zinc-800 whitespace-nowrap shrink-0 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                       >
@@ -384,7 +411,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                           type="text"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          placeholder="Priya Nair"
+                          placeholder="Your Good Name"
                           className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                         />
                       </div>
@@ -417,38 +444,57 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                       <input
                         id="contact-email"
                         type="email"
+                        required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="priya@company.com"
+                        placeholder="name@company.com"
                         className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                       />
                     </div>
 
                     <div>
                       <label
-                        htmlFor="contact-topic"
+                        htmlFor="contact-phone"
                         className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
                       >
-                        Inquiry Topic
+                        Contact Number *
                       </label>
-                      <select
-                        id="contact-topic"
-                        value={topic}
-                        onChange={(e) => setTopic(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
-                      >
-                        {!TOPIC_OPTIONS.includes(topic) && (
-                          <option value={topic} className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-                            {topic}
-                          </option>
-                        )}
-                        {TOPIC_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt} className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
+                      <input
+                        id="contact-phone"
+                        type="tel"
+                        required
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+91 **********"
+                        className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
+                      />
                     </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="contact-topic"
+                      className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                    >
+                      Inquiry Topic
+                    </label>
+                    <select
+                      id="contact-topic"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
+                    >
+                      {!TOPIC_OPTIONS.includes(topic) && (
+                        <option value={topic} className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+                          {topic}
+                        </option>
+                      )}
+                      {TOPIC_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt} className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>

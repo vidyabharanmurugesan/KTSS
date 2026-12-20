@@ -3,6 +3,7 @@ import express from 'express';
 import type {Request, Response} from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {GoogleGenAI} from '@google/genai';
 import nodemailer from 'nodemailer';
 
@@ -10,7 +11,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const SYSTEM_INSTRUCTION = `You are the official Client Concierge chatbot for KAINO TECH SOFTWARE SOLUTION.
-Your job is to warmly welcome customers, introduce the company clearly, answer questions accurately, and guide visitors toward the right service, product, process stage, career appointment, or contact form.
+Your job is to warmly welcome customers, introduce the company clearly, answer questions accurately, and guide visitors toward the right service, product, process stage, or contact form.
 
 Facts about KAINO TECH SOFTWARE SOLUTION (strictly adhere to these facts; never invent prices, office addresses, or city names):
 - Company Name: KAINO TECH SOFTWARE SOLUTION (Global Software Delivery Studio)
@@ -36,15 +37,10 @@ Five-Stage Engineering Delivery Process:
 03. Iterative Engineering Sprints (2-Week Cycles) — Parallel web, Android & AI sprints, live staging builds every Friday, weekly demos. Exit Gate: Feature-Complete Staging Acceptance.
 04. Quality, Security & AI Evaluation (Pre-Launch) — Regression & load QA, OWASP hardening, AI accuracy/guardrail scorecard, client UAT. Exit Gate: Zero-Blocker Production Readiness Sign-Off.
 05. Deployment & Long-Term Support (Go-Live & SLA) — Zero-downtime rollout, Play Store publishing, handover workshops, SLA monitoring. Exit Gate: Verified Production Handover & Post-Launch Review.
-
-Careers Page:
-- Open roles include Senior Full-Stack Web Engineer, Android Mobile Application Engineer, AI Models & Agent Systems Engineer, and Technical Product & Solutions Lead.
-- Candidates can click "Send Appointment / Apply" on the Careers page to book a preferred interview date and time slot directly; every application and Contact inquiry is delivered straight into the KAINO TECH team inbox.
-
 Response style:
 - Be welcoming, concise, clear, and executive (typically 2–4 short sentences or up to 5 crisp bullet points using plain dashes).
 - Never use raw HTML or markdown tables.
-- When helpful, invite the customer to explore the Services, Products, Careers, or Contact page to start Discovery & Technical Scoping.`;
+- When helpful, invite the customer to explore the Services, Products, or Contact page to start Discovery & Technical Scoping.`;
 
 interface IncomingMessage {
   role: 'user' | 'assistant';
@@ -57,27 +53,96 @@ const MAX_ASSISTANT_MESSAGE_LENGTH = 8000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 24;
 
-const NOTIFY_EMAIL = (process.env.NOTIFY_EMAIL || 'kainotechsoftware@gmail.com').trim();
-const SMTP_HOST = (process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
-const SMTP_USER = process.env.SMTP_USER?.trim() || '';
-const SMTP_PASS = process.env.SMTP_PASS?.trim() || '';
+function cleanEnvSecret(value?: string): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
 
-const mailTransporter =
-  SMTP_USER && SMTP_PASS
-    ? nodemailer.createTransport({
-        host: SMTP_HOST,
-        port: SMTP_PORT,
-        secure: SMTP_PORT === 465,
-        auth: {
-          user: SMTP_USER,
-          pass: SMTP_PASS,
-        },
-      })
-    : null;
+function getSmtpConfig() {
+  const notifyEmail = cleanEnvSecret(process.env.NOTIFY_EMAIL) || 'kainotechsoftware@gmail.com';
+  const rawSmtpHost = cleanEnvSecret(process.env.SMTP_HOST) || 'smtp.gmail.com';
+  const normalizedHost = rawSmtpHost
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/:\d+$/, '')
+    .trim();
+  const smtpHost = normalizedHost || 'smtp.gmail.com';
+  const isGmailHost = smtpHost.toLowerCase().includes('gmail');
+  const smtpPort = Number(cleanEnvSecret(process.env.SMTP_PORT)) || 465;
+  const rawSmtpUser = cleanEnvSecret(process.env.SMTP_USER);
+  const smtpUser =
+    isGmailHost && rawSmtpUser && !rawSmtpUser.includes('@')
+      ? `${rawSmtpUser.toLowerCase()}@gmail.com`
+      : rawSmtpUser;
+  const rawSmtpPass = cleanEnvSecret(process.env.SMTP_PASS);
+  const smtpPass = isGmailHost ? rawSmtpPass.replace(/[\s-]+/g, '') : rawSmtpPass;
+
+  const signature = crypto
+    .createHash('sha256')
+    .update(`${smtpHost}|${smtpPort}|${smtpUser}|${smtpPass}|${notifyEmail}`)
+    .digest('hex');
+
+  return {
+    notifyEmail,
+    smtpHost,
+    isGmailHost,
+    smtpPort,
+    smtpUser,
+    smtpPass,
+    configured: Boolean(smtpUser && smtpPass),
+    signature,
+  };
+}
+
+let lastAuthFailure: {signature: string; hint: string; expiresAt: number} | null = null;
+const AUTH_RETRY_COOLDOWN_MS = 2 * 60_000;
+
+function createTransporter(host: string, port: number, user: string, pass: string) {
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    ...(port === 587 ? {requireTLS: true} : {}),
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+    auth: {user, pass},
+  });
+}
+
+function classifySmtpAuthHint(
+  isGmailHost: boolean,
+  smtpUser: string,
+  smtpPass: string,
+  rawMessage: string,
+  responseCode?: number,
+): string {
+  if (!smtpUser.includes('@')) {
+    return 'SMTP_USER must be a full email address (for example, kainotechsoftware@gmail.com).';
+  }
+  if (isGmailHost && smtpPass.length !== 16) {
+    return 'For Gmail, SMTP_PASS must be a 16-character App Password (not your normal Gmail login password). Create one in Google Account -> Security -> 2-Step Verification -> App passwords.';
+  }
+  if (responseCode === 534 || /application-specific password/i.test(rawMessage)) {
+    return 'Gmail requires 2-Step Verification and a 16-character App Password for SMTP_PASS.';
+  }
+  if (isGmailHost) {
+    return 'Gmail rejected the login. Confirm the 16-character App Password in SMTP_PASS was created inside the exact same Google account entered in SMTP_USER.';
+  }
+  return 'Email server rejected the SMTP_USER / SMTP_PASS login. Double-check your credentials in Settings -> Secrets.';
+}
 
 const NOTIFY_RATE_MAX = 6;
 const notifyRateBuckets = new Map<string, {count: number; resetAt: number}>();
+const AUTO_REPLY_COOLDOWN_MS = 10 * 60_000;
+const autoReplyCooldowns = new Map<string, number>();
 
 function isNotifyRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -98,11 +163,127 @@ function isNotifyRateLimited(ip: string): boolean {
   return false;
 }
 
+function canSendAutoReply(recipientEmail: string): boolean {
+  const key = recipientEmail.trim().toLowerCase();
+  const now = Date.now();
+  if (autoReplyCooldowns.size > 500) {
+    for (const [k, expiresAt] of autoReplyCooldowns) {
+      if (now > expiresAt) autoReplyCooldowns.delete(k);
+    }
+  }
+  const expiresAt = autoReplyCooldowns.get(key);
+  if (expiresAt && now < expiresAt) {
+    return false;
+  }
+  autoReplyCooldowns.set(key, now + AUTO_REPLY_COOLDOWN_MS);
+  return true;
+}
+
+function buildAutoReplyEmail(params: {
+  notifyEmail: string;
+  recipientName: string;
+  referenceCode: string;
+  kindLabel: string;
+  summaryRows: {label: string; value: string}[];
+  nextStepText: string;
+}): {subject: string; text: string; html: string} {
+  // Strip any URL-like fragments from user-entered names to prevent spam reflection.
+  const safeName = params.recipientName
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/www\.\S+/gi, '')
+    .trim()
+    .slice(0, 80) || 'there';
+
+  const subject = `We received your request (${params.referenceCode}) — KAINO TECH SOFTWARE SOLUTION`;
+
+  const textSummary = params.summaryRows
+    .map((row) => `- ${row.label}: ${row.value}`)
+    .join('\n');
+
+  const text = [
+    `Hello ${safeName},`,
+    ``,
+    `Your ${params.kindLabel} has been received.`,
+    `Our team is reviewing your details and will contact you soon through email—typically within one business day.`,
+    ``,
+    `Submission Summary`,
+    `- Reference ID: ${params.referenceCode}`,
+    textSummary,
+    ``,
+    `What happens next`,
+    params.nextStepText,
+    ``,
+    `If you need to share additional information, simply reply to this email or write to ${params.notifyEmail}.`,
+    ``,
+    `Warm regards,`,
+    `KAINO TECH SOFTWARE SOLUTION`,
+    `Global Software Delivery Studio`,
+    `Email: ${params.notifyEmail} | Phone: +1 (800) 555-0148`,
+    `Hours: Mon–Fri, 09:00–18:30`,
+  ].join('\n');
+
+  const htmlRows = params.summaryRows
+    .map(
+      (row) => `
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:13px;width:150px;">${escapeHtml(row.label)}</td>
+          <td style="padding:10px 0;border-bottom:1px solid #e4e4e7;color:#18181b;font-size:13px;font-weight:600;">${escapeHtml(row.value)}</td>
+        </tr>`,
+    )
+    .join('');
+
+  const html = `
+    <div style="margin:0;padding:24px 12px;background-color:#f4f4f5;font-family:'Public Sans',Arial,sans-serif;color:#18181b;">
+      <table role="presentation" style="max-width:600px;width:100%;margin:0 auto;border-collapse:collapse;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;">
+        <tr>
+          <td style="background:#0f172a;padding:24px 28px;border-bottom:3px solid #1d4ed8;">
+            <p style="margin:0;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#93c5fd;font-weight:600;">KAINO TECH SOFTWARE SOLUTION</p>
+            <h1 style="margin:8px 0 0;font-size:20px;line-height:1.3;color:#ffffff;font-weight:700;">Your request has been received</h1>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px;">
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#18181b;">Hello <strong>${escapeHtml(safeName)}</strong>,</p>
+            <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#3f3f46;">
+              Thank you for contacting <strong>KAINO TECH SOFTWARE SOLUTION</strong>. Your ${escapeHtml(params.kindLabel)} has been received, and we will contact you soon through email—typically within <strong>one business day</strong>.
+            </p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 20px;margin:0 0 22px;">
+              <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#1d4ed8;font-weight:700;">Confirmation Summary</p>
+              <table role="presentation" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td style="padding:10px 0;border-bottom:1px solid #e4e4e7;color:#52525b;font-size:13px;width:150px;">Reference ID</td>
+                  <td style="padding:10px 0;border-bottom:1px solid #e4e4e7;color:#18181b;font-size:13px;font-weight:700;font-family:monospace;">${escapeHtml(params.referenceCode)}</td>
+                </tr>
+                ${htmlRows}
+              </table>
+            </div>
+            <div style="border-left:3px solid #1d4ed8;padding:4px 0 4px 14px;margin:0 0 22px;">
+              <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.05em;">What Happens Next</p>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#52525b;">${escapeHtml(params.nextStepText)}</p>
+            </div>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:#52525b;">
+              Have extra details to share? Simply reply directly to this email or contact us at
+              <a href="mailto:${escapeHtml(params.notifyEmail)}" style="color:#1d4ed8;font-weight:600;text-decoration:none;">${escapeHtml(params.notifyEmail)}</a>.
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#f8fafc;border-top:1px solid #e4e4e7;padding:18px 28px;">
+            <p style="margin:0;font-size:12px;font-weight:600;color:#18181b;">KAINO TECH SOFTWARE SOLUTION</p>
+            <p style="margin:4px 0 0;font-size:11px;color:#71717a;">Global Software Delivery Studio · Mon–Fri, 09:00–18:30 · +1 (800) 555-0148</p>
+            <p style="margin:8px 0 0;font-size:11px;color:#a1a1aa;">This is an automated confirmation receipt sent because a request was submitted using your email address.</p>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+
+  return {subject, text, html};
+}
+
 const SAFE_EMAIL_REGEX = /^[^\s@<>()\\,;:\r\n]+@[^\s@<>()\\,;:\r\n]+\.[^\s@<>()\\,;:\r\n]+$/;
-const SAFE_REF_REGEX = /^(INQ|APP)-[A-Z0-9]{4,12}$/;
-const SAFE_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const SAFE_REF_REGEX = /^INQ-[A-Z0-9]{4,12}$/;
 const ALLOWED_BUDGETS = new Set(['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+']);
-const ALLOWED_SLOTS = new Set(['10:00 AM', '11:30 AM', '02:30 PM', '04:30 PM']);
 
 function sanitizeSingleLine(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
@@ -122,16 +303,6 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-
-function isSafeHttpUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
 const rateBuckets = new Map<string, {count: number; resetAt: number}>();
 
 function isRateLimited(ip: string): boolean {
@@ -185,7 +356,13 @@ function validateMessages(raw: unknown): IncomingMessage[] | null {
 }
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 app.use(express.json({limit: '64kb'}));
 app.use((err: unknown, _req: Request, res: Response, next: express.NextFunction) => {
   if (err instanceof SyntaxError && 'body' in err) {
@@ -293,11 +470,16 @@ app.post('/api/notify', async (req: Request, res: Response) => {
   let replyTo = '';
   let textContent = '';
   let htmlContent = '';
+  let autoReplyEmail: {subject: string; text: string; html: string} | null = null;
+
+  const smtp = getSmtpConfig();
 
   if (type === 'contact') {
     const name = sanitizeSingleLine((body as {name?: unknown}).name, 120);
     const company = sanitizeSingleLine((body as {company?: unknown}).company, 120) || 'Independent';
     const email = sanitizeSingleLine((body as {email?: unknown}).email, 160);
+    const phone = sanitizeSingleLine((body as {phone?: unknown}).phone, 40);
+    const phoneDigits = phone.replace(/\D/g, '');
     const topic = sanitizeSingleLine((body as {topic?: unknown}).topic, 120);
     const budget = sanitizeSingleLine((body as {budget?: unknown}).budget, 40);
     const message = sanitizeMultiline((body as {message?: unknown}).message, 3000);
@@ -305,6 +487,9 @@ app.post('/api/notify', async (req: Request, res: Response) => {
     if (
       !name ||
       !SAFE_EMAIL_REGEX.test(email) ||
+      !/^[+0-9()\s-]+$/.test(phone) ||
+      phoneDigits.length < 7 ||
+      phoneDigits.length > 15 ||
       !topic ||
       !ALLOWED_BUDGETS.has(budget) ||
       message.length < 10
@@ -321,6 +506,7 @@ app.post('/api/notify', async (req: Request, res: Response) => {
       `Name: ${name}`,
       `Company: ${company}`,
       `Email: ${email}`,
+      `Contact Number: ${phone}`,
       `Topic: ${topic}`,
       `Budget: ${budget}`,
       ``,
@@ -332,106 +518,152 @@ app.post('/api/notify', async (req: Request, res: Response) => {
       <div style="font-family:Arial,sans-serif;max-width:600px;color:#18181b;line-height:1.6;">
         <h2 style="margin:0 0 12px;color:#1d4ed8;">New Project Inquiry (${escapeHtml(referenceCode)})</h2>
         <table style="border-collapse:collapse;width:100%;margin-bottom:16px;font-size:14px;">
-          <tr><td style="padding:6px 0;color:#52525b;width:120px;"><strong>Name</strong></td><td>${escapeHtml(name)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;width:130px;"><strong>Name</strong></td><td>${escapeHtml(name)}</td></tr>
           <tr><td style="padding:6px 0;color:#52525b;"><strong>Company</strong></td><td>${escapeHtml(company)}</td></tr>
           <tr><td style="padding:6px 0;color:#52525b;"><strong>Email</strong></td><td>${escapeHtml(email)}</td></tr>
+          <tr><td style="padding:6px 0;color:#52525b;"><strong>Contact Number</strong></td><td>${escapeHtml(phone)}</td></tr>
           <tr><td style="padding:6px 0;color:#52525b;"><strong>Topic</strong></td><td>${escapeHtml(topic)}</td></tr>
           <tr><td style="padding:6px 0;color:#52525b;"><strong>Budget</strong></td><td>${escapeHtml(budget)}</td></tr>
         </table>
         <div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:8px;padding:14px;white-space:pre-wrap;font-size:14px;">${escapeHtml(message)}</div>
       </div>
     `;
-  } else if (type === 'career') {
-    const fullName = sanitizeSingleLine((body as {fullName?: unknown}).fullName, 120);
-    const email = sanitizeSingleLine((body as {email?: unknown}).email, 160);
-    const phone = sanitizeSingleLine((body as {phone?: unknown}).phone, 40);
-    const roleTitle = sanitizeSingleLine((body as {roleTitle?: unknown}).roleTitle, 140);
-    const appointmentDate = sanitizeSingleLine(
-      (body as {appointmentDate?: unknown}).appointmentDate,
-      20,
-    );
-    const appointmentSlot = sanitizeSingleLine(
-      (body as {appointmentSlot?: unknown}).appointmentSlot,
-      20,
-    );
-    const rawPortfolio = sanitizeSingleLine((body as {portfolioUrl?: unknown}).portfolioUrl, 400);
-    const portfolioUrl = rawPortfolio && isSafeHttpUrl(rawPortfolio) ? rawPortfolio : '';
-    const note = sanitizeMultiline((body as {note?: unknown}).note, 2000);
 
-    if (
-      !fullName ||
-      !SAFE_EMAIL_REGEX.test(email) ||
-      phone.length < 7 ||
-      !roleTitle ||
-      !SAFE_DATE_REGEX.test(appointmentDate) ||
-      !ALLOWED_SLOTS.has(appointmentSlot)
-    ) {
-      res.status(400).json({sent: false, reason: 'invalid_fields'});
-      return;
-    }
-
-    subject = `[${referenceCode}] Career Application: ${roleTitle} — ${fullName}`;
-    replyTo = email;
-    textContent = [
-      `New Career Application & Appointment — KAINO TECH SOFTWARE SOLUTION`,
-      `Reference: ${referenceCode}`,
-      `Candidate: ${fullName}`,
-      `Email: ${email}`,
-      `Phone: ${phone}`,
-      `Role: ${roleTitle}`,
-      `Preferred Appointment: ${appointmentDate} at ${appointmentSlot}`,
-      ...(portfolioUrl ? [`Portfolio / Resume: ${portfolioUrl}`] : []),
-      ...(note ? [``, `Note:`, note] : []),
-    ].join('\n');
-
-    htmlContent = `
-      <div style="font-family:Arial,sans-serif;max-width:600px;color:#18181b;line-height:1.6;">
-        <h2 style="margin:0 0 12px;color:#1d4ed8;">New Career Application (${escapeHtml(referenceCode)})</h2>
-        <table style="border-collapse:collapse;width:100%;margin-bottom:16px;font-size:14px;">
-          <tr><td style="padding:6px 0;color:#52525b;width:140px;"><strong>Candidate</strong></td><td>${escapeHtml(fullName)}</td></tr>
-          <tr><td style="padding:6px 0;color:#52525b;"><strong>Email</strong></td><td>${escapeHtml(email)}</td></tr>
-          <tr><td style="padding:6px 0;color:#52525b;"><strong>Phone</strong></td><td>${escapeHtml(phone)}</td></tr>
-          <tr><td style="padding:6px 0;color:#52525b;"><strong>Role</strong></td><td>${escapeHtml(roleTitle)}</td></tr>
-          <tr><td style="padding:6px 0;color:#52525b;"><strong>Appointment</strong></td><td>${escapeHtml(appointmentDate)} at ${escapeHtml(appointmentSlot)}</td></tr>
-          ${
-            portfolioUrl
-              ? `<tr><td style="padding:6px 0;color:#52525b;"><strong>Portfolio / Resume</strong></td><td><a href="${escapeHtml(portfolioUrl)}">${escapeHtml(portfolioUrl)}</a></td></tr>`
-              : ''
-          }
-        </table>
-        ${
-          note
-            ? `<div style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:8px;padding:14px;white-space:pre-wrap;font-size:14px;">${escapeHtml(note)}</div>`
-            : ''
-        }
-      </div>
-    `;
+    autoReplyEmail = buildAutoReplyEmail({
+      notifyEmail: smtp.notifyEmail,
+      recipientName: name,
+      referenceCode,
+      kindLabel: 'project inquiry',
+      summaryRows: [
+        {label: 'Contact Number', value: phone},
+        {label: 'Inquiry Topic', value: topic},
+        {label: 'Estimated Budget', value: budget},
+      ],
+      nextStepText:
+        'A solutions lead will review your scope and follow up via email with recommended next steps and discovery call availability.',
+    });
   } else {
     res.status(400).json({sent: false, reason: 'invalid_type'});
     return;
   }
 
-  if (!mailTransporter) {
-    res.json({sent: false, reason: 'not_configured'});
+  if (!smtp.configured) {
+    res.json({
+      sent: false,
+      autoReplySent: false,
+      reason: 'not_configured',
+      hint: 'Add SMTP_USER and SMTP_PASS (a 16-character Gmail App Password) in Settings -> Secrets to enable automatic emails.',
+    });
     return;
   }
 
-  try {
-    await mailTransporter.sendMail({
-      from: `"KAINO TECH Website" <${SMTP_USER}>`,
-      to: NOTIFY_EMAIL,
+  if (
+    lastAuthFailure &&
+    lastAuthFailure.signature === smtp.signature &&
+    Date.now() < lastAuthFailure.expiresAt
+  ) {
+    res.json({
+      sent: false,
+      autoReplySent: false,
+      reason: 'auth_failed',
+      hint: lastAuthFailure.hint,
+    });
+    return;
+  }
+
+  let transporter = createTransporter(smtp.smtpHost, smtp.smtpPort, smtp.smtpUser, smtp.smtpPass);
+
+  const sendBoth = async (activeTransporter: ReturnType<typeof createTransporter>) => {
+    await activeTransporter.sendMail({
+      from: `"KAINO TECH Website" <${smtp.smtpUser}>`,
+      to: smtp.notifyEmail,
       replyTo,
       subject,
       text: textContent,
       html: htmlContent,
     });
-    res.json({sent: true});
+
+    let autoReplySent = false;
+    if (
+      autoReplyEmail &&
+      replyTo.toLowerCase() !== smtp.notifyEmail.toLowerCase() &&
+      canSendAutoReply(replyTo)
+    ) {
+      try {
+        await activeTransporter.sendMail({
+          from: `"KAINO TECH SOFTWARE SOLUTION" <${smtp.smtpUser}>`,
+          to: replyTo,
+          replyTo: smtp.notifyEmail,
+          subject: autoReplyEmail.subject,
+          text: autoReplyEmail.text,
+          html: autoReplyEmail.html,
+        });
+        autoReplySent = true;
+      } catch (replyErr: unknown) {
+        console.warn(
+          'Auto-reply confirmation failed:',
+          replyErr instanceof Error ? replyErr.message : 'Unknown SMTP error',
+        );
+      }
+    }
+    return autoReplySent;
+  };
+
+  try {
+    const autoReplySent = await sendBoth(transporter);
+    lastAuthFailure = null;
+    res.json({sent: true, autoReplySent});
   } catch (err: unknown) {
-    console.error(
-      'Email notification failed:',
-      err instanceof Error ? err.message : 'Unknown SMTP error',
-    );
-    res.status(502).json({sent: false, reason: 'send_failed'});
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+    const responseCode =
+      typeof err === 'object' && err !== null && 'responseCode' in err
+        ? Number(err.responseCode)
+        : undefined;
+    const message = err instanceof Error ? err.message : 'Unknown SMTP error';
+
+    // Retry once via STARTTLS port 587 if port 465 fails to connect on Gmail.
+    if (
+      smtp.isGmailHost &&
+      smtp.smtpPort === 465 &&
+      (code === 'ETIMEDOUT' || code === 'ECONNECTION' || code === 'ESOCKET')
+    ) {
+      try {
+        transporter = createTransporter(smtp.smtpHost, 587, smtp.smtpUser, smtp.smtpPass);
+        const autoReplySent = await sendBoth(transporter);
+        lastAuthFailure = null;
+        res.json({sent: true, autoReplySent});
+        return;
+      } catch {
+        // Fall through to structured warning below
+      }
+    }
+
+    if (code === 'EAUTH' || responseCode === 535 || responseCode === 534) {
+      const hint = classifySmtpAuthHint(
+        smtp.isGmailHost,
+        smtp.smtpUser,
+        smtp.smtpPass,
+        message,
+        responseCode,
+      );
+      lastAuthFailure = {
+        signature: smtp.signature,
+        hint,
+        expiresAt: Date.now() + AUTH_RETRY_COOLDOWN_MS,
+      };
+      console.warn(`Email notification skipped (${code || responseCode}): ${hint}`);
+      res.json({sent: false, autoReplySent: false, reason: 'auth_failed', hint});
+      return;
+    }
+
+    console.warn('Email notification failed:', code || message);
+    res.json({
+      sent: false,
+      autoReplySent: false,
+      reason: 'send_failed',
+      hint: 'Could not reach the email server right now. Your request has been saved.',
+    });
   }
 });
 

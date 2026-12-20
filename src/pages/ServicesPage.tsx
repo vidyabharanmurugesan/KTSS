@@ -3,7 +3,7 @@ import {ArrowRight, Check, ChevronDown} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {ProcessSection} from '../components/ProcessSection';
 import {Reveal} from '../components/Reveal';
-import {SERVICES} from '../data/companyData';
+import {useCatalog} from '../context/CatalogContext';
 import {PageRoute} from '../types';
 
 interface ServicesPageProps {
@@ -11,12 +11,6 @@ interface ServicesPageProps {
 }
 
 type CategoryFilter = 'all' | 'web-mobile' | 'ai-systems';
-
-const FILTER_OPTIONS: {id: CategoryFilter; label: string}[] = [
-  {id: 'all', label: 'All Services (5)'},
-  {id: 'web-mobile', label: 'Web & Android Mobile'},
-  {id: 'ai-systems', label: 'AI Models & AI Agents'},
-];
 
 const ESTIMATOR_MODULES = [
   {id: 'web-application', label: 'Web Application', weeks: 6, squad: '3 Full-Stack Eng'},
@@ -27,15 +21,22 @@ const ESTIMATOR_MODULES = [
 ];
 
 export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
+  const {services} = useCatalog();
   const [filter, setFilter] = useState<CategoryFilter>('all');
-  const [expandedId, setExpandedId] = useState<string>(SERVICES[0].id);
+  const [expandedId, setExpandedId] = useState<string>(services[0]?.id ?? '');
   const [selectedModules, setSelectedModules] = useState<string[]>(['web-application']);
   const [pace, setPace] = useState<'standard' | 'accelerated'>('standard');
 
+  const filterOptions: {id: CategoryFilter; label: string}[] = [
+    {id: 'all', label: `All Services (${services.length})`},
+    {id: 'web-mobile', label: 'Web & Android Mobile'},
+    {id: 'ai-systems', label: 'AI Models & AI Agents'},
+  ];
+
   const filteredServices = useMemo(() => {
-    if (filter === 'all') return SERVICES;
-    return SERVICES.filter((s) => s.category === filter);
-  }, [filter]);
+    if (filter === 'all') return services;
+    return services.filter((s) => s.category === filter);
+  }, [filter, services]);
 
   const toggleModule = (id: string) => {
     setSelectedModules((prev) =>
@@ -99,7 +100,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
             role="tablist"
             aria-label="Filter services by practice"
           >
-            {FILTER_OPTIONS.map((opt) => {
+            {filterOptions.map((opt) => {
               const active = filter === opt.id;
               return (
                 <button
@@ -190,9 +191,9 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
                             Included Deliverables
                           </h4>
                           <ul className="mt-3 space-y-2">
-                            {service.deliverables.map((d) => (
+                            {service.deliverables.map((d, idx) => (
                               <li
-                                key={d}
+                                key={`${service.id}-del-${idx}`}
                                 className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300"
                               >
                                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" />

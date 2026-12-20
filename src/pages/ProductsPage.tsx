@@ -3,7 +3,7 @@ import {ArrowRight, Check} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
 import {Reveal} from '../components/Reveal';
 import {SpotlightCard} from '../components/SpotlightCard';
-import {DEVELOPED_PRODUCTS} from '../data/companyData';
+import {useCatalog} from '../context/CatalogContext';
 import {PageRoute} from '../types';
 
 interface ProductsPageProps {
@@ -28,20 +28,21 @@ const DEPLOYMENT_OPTIONS = [
 const TEAM_SCALES = ['Up to 25 Users', '25 – 150 Users', '150+ Enterprise'];
 
 export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
+  const {products} = useCatalog();
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('All');
-  const [selectedProductId, setSelectedProductId] = useState(DEVELOPED_PRODUCTS[0].id);
+  const [selectedProductId, setSelectedProductId] = useState(products[0]?.id ?? '');
   const [deploymentId, setDeploymentId] = useState(DEPLOYMENT_OPTIONS[0].id);
   const [teamScale, setTeamScale] = useState(TEAM_SCALES[1]);
 
   const filteredProducts = useMemo(() => {
-    if (platformFilter === 'All') return DEVELOPED_PRODUCTS;
-    return DEVELOPED_PRODUCTS.filter((p) => p.platform === platformFilter);
-  }, [platformFilter]);
+    if (platformFilter === 'All') return products;
+    return products.filter((p) => p.platform === platformFilter);
+  }, [platformFilter, products]);
 
   const activeProduct =
     filteredProducts.find((p) => p.id === selectedProductId) ??
     filteredProducts[0] ??
-    DEVELOPED_PRODUCTS[0];
+    products[0];
 
   const activeDeployment =
     DEPLOYMENT_OPTIONS.find((d) => d.id === deploymentId) ?? DEPLOYMENT_OPTIONS[0];
@@ -160,6 +161,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
         </div>
 
         {/* Detailed Product Specification & Deployment Configurator */}
+        {activeProduct && (
         <Reveal delay={0.06} className="mt-8">
           <SpotlightCard className="rounded-2xl border border-zinc-200 bg-white/95 p-7 backdrop-blur-sm md:p-9 dark:border-zinc-800 dark:bg-zinc-900/95">
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
@@ -187,9 +189,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
                         Verified Product Capabilities
                       </h4>
                       <ul className="mt-3 space-y-2.5">
-                        {activeProduct.capabilities.map((cap) => (
+                        {activeProduct.capabilities.map((cap, idx) => (
                           <li
-                            key={cap}
+                            key={`${activeProduct.id}-cap-${idx}`}
                             className="flex items-start gap-2.5 text-sm text-zinc-700 dark:text-zinc-300"
                           >
                             <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-400" />
@@ -297,6 +299,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
             </div>
           </SpotlightCard>
         </Reveal>
+        )}
       </section>
     </div>
   );

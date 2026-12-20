@@ -32,6 +32,13 @@
           "maxLength": 160,
           "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
         },
+        "phone": {
+          "type": "string",
+          "description": "Mandatory contact phone number for follow-up.",
+          "minLength": 7,
+          "maxLength": 40,
+          "pattern": "^[+0-9()\\s\\-]+$"
+        },
         "topic": {
           "type": "string",
           "description": "Inquiry service or product topic.",
@@ -70,6 +77,7 @@
         "name",
         "company",
         "email",
+        "phone",
         "topic",
         "budget",
         "message",
@@ -77,103 +85,143 @@
         "createdAt"
       ]
     },
-    "CareerAppointment": {
-      "title": "CareerAppointment",
-      "description": "A job application and interview appointment request submitted on the Careers page.",
+    "Service": {
+      "title": "Service",
+      "description": "A public service offering managed by verified admins and displayed on Home and Services pages.",
       "type": "object",
       "properties": {
-        "referenceCode": {
+        "number": {
           "type": "string",
-          "description": "Short client-visible confirmation code for the appointment.",
-          "minLength": 4,
-          "maxLength": 32,
-          "pattern": "^[A-Z0-9\\-]+$"
+          "description": "Display order number such as 01 or 02.",
+          "minLength": 1,
+          "maxLength": 10
         },
-        "fullName": {
+        "title": {
           "type": "string",
-          "description": "Applicant full name.",
+          "description": "Service title.",
           "minLength": 1,
           "maxLength": 120
         },
-        "email": {
+        "category": {
           "type": "string",
-          "format": "email",
-          "description": "Applicant email address.",
-          "minLength": 5,
-          "maxLength": 160,
-          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+          "description": "Practice category filter key.",
+          "enum": ["web-mobile", "ai-systems"]
         },
-        "phone": {
+        "summary": {
           "type": "string",
-          "description": "Applicant contact phone number.",
-          "minLength": 7,
-          "maxLength": 40
+          "description": "Concise description of the service.",
+          "minLength": 1,
+          "maxLength": 1000
         },
-        "roleId": {
+        "deliverables": {
+          "type": "array",
+          "description": "Included deliverables (up to 10 items)."
+        },
+        "outcomeMetric": {
           "type": "string",
-          "description": "Identifier of the role applied for or general-appointment.",
+          "description": "Short verified outcome or impact line.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "timeline": {
+          "type": "string",
+          "description": "Typical delivery duration.",
           "minLength": 1,
           "maxLength": 80
         },
-        "roleTitle": {
-          "type": "string",
-          "description": "Display title of the selected role.",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "appointmentDate": {
-          "type": "string",
-          "description": "Preferred interview date in YYYY-MM-DD format.",
-          "minLength": 10,
-          "maxLength": 10,
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
-        },
-        "appointmentSlot": {
-          "type": "string",
-          "description": "Preferred interview time slot.",
-          "enum": ["10:00 AM", "11:30 AM", "02:30 PM", "04:30 PM"]
-        },
-        "portfolioUrl": {
-          "type": "string",
-          "description": "Optional resume, GitHub, or portfolio URL.",
-          "minLength": 0,
-          "maxLength": 400
-        },
-        "note": {
-          "type": "string",
-          "description": "Optional brief summary of applicant experience.",
-          "minLength": 0,
-          "maxLength": 2000
-        },
-        "status": {
-          "type": "string",
-          "description": "Triage status managed exclusively by admins.",
-          "enum": ["new", "reviewed", "replied", "archived"]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the appointment was created."
+        "technologies": {
+          "type": "array",
+          "description": "Core stack labels (up to 12 items)."
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp when the status was last updated by an admin."
+          "description": "Server timestamp when the service was last modified."
         }
       },
       "required": [
-        "referenceCode",
-        "fullName",
-        "email",
-        "phone",
-        "roleId",
-        "roleTitle",
-        "appointmentDate",
-        "appointmentSlot",
-        "portfolioUrl",
-        "note",
+        "number",
+        "title",
+        "category",
+        "summary",
+        "deliverables",
+        "outcomeMetric",
+        "timeline",
+        "technologies",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "An in-house software product managed by verified admins and displayed on Home and Products pages.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Short label such as Product 01.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "description": "Product name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "description": "Platform category filter key.",
+          "enum": ["Web Application", "Android Mobile", "AI Platform"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Release status or version label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "tagline": {
+          "type": "string",
+          "description": "One-sentence product summary.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed product overview.",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "capabilities": {
+          "type": "array",
+          "description": "Verified product capabilities (up to 10 items)."
+        },
+        "architectureStack": {
+          "type": "array",
+          "description": "Core stack labels (up to 12 items)."
+        },
+        "deploymentModel": {
+          "type": "string",
+          "description": "Distribution or hosting model.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the product was last modified."
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "platform",
         "status",
-        "createdAt"
+        "tagline",
+        "description",
+        "capabilities",
+        "architectureStack",
+        "deploymentModel",
+        "updatedAt"
       ]
     },
     "AdminMember": {
@@ -204,11 +252,17 @@
       },
       "description": "Publicly submittable customer inquiries readable and triaged solely by verified admins."
     },
-    "/careerAppointments/{appointmentId}": {
+    "/services/{serviceId}": {
       "schema": {
-        "$ref": "#/entities/CareerAppointment"
+        "$ref": "#/entities/Service"
       },
-      "description": "Publicly submittable job applications and interview appointments readable and triaged solely by verified admins."
+      "description": "Publicly readable service catalog editable exclusively by verified admins."
+    },
+    "/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Publicly readable developed products catalog editable exclusively by verified admins."
     },
     "/admins/{userId}": {
       "schema": {

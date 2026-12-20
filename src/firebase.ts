@@ -5,10 +5,54 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
+export const GMAIL_SCOPES = [
+  'https://mail.google.com/',
+  'https://www.googleapis.com/auth/gmail.addons.current.action.compose',
+  'https://www.googleapis.com/auth/gmail.addons.current.message.action',
+  'https://www.googleapis.com/auth/gmail.addons.current.message.metadata',
+  'https://www.googleapis.com/auth/gmail.addons.current.message.readonly',
+  'https://www.googleapis.com/auth/gmail.compose',
+  'https://www.googleapis.com/auth/gmail.insert',
+  'https://www.googleapis.com/auth/gmail.labels',
+  'https://www.googleapis.com/auth/gmail.metadata',
+  'https://www.googleapis.com/auth/gmail.modify',
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/gmail.settings.basic',
+  'https://www.googleapis.com/auth/gmail.settings.sharing',
+] as const;
+
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
+for (const scope of GMAIL_SCOPES) {
+  googleProvider.addScope(scope);
+}
+
+// Strict in-memory cache for Google OAuth access token (never localStorage/sessionStorage).
+let cachedGoogleAccessToken: string | null = null;
+let isSigningInWithGoogle = false;
+
+export function getCachedGoogleAccessToken(): string | null {
+  return cachedGoogleAccessToken;
+}
+
+export function setCachedGoogleAccessToken(token: string | null): void {
+  cachedGoogleAccessToken = token;
+}
+
+export function isGoogleSignInInProgress(): boolean {
+  return isSigningInWithGoogle;
+}
+
+export function setGoogleSignInInProgress(active: boolean): void {
+  isSigningInWithGoogle = active;
+}
+
+export function clearCachedGoogleAccessToken(): void {
+  cachedGoogleAccessToken = null;
+}
 
 export const COMPANY_EMAIL = 'kainotechsoftware@gmail.com';
 export const ADMIN_EMAILS = ['vbdevilking001@gmail.com', COMPANY_EMAIL] as const;

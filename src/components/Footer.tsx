@@ -26,7 +26,13 @@ export const Footer: React.FC<FooterProps> = ({onNavigate}) => {
 
           <div className="md:col-span-2">
             <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-              Company
+              <button
+                type="button"
+                onClick={() => onNavigate('inbox')}
+                className="cursor-default rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              >
+                Company
+              </button>
             </h2>
             <ul className="mt-4 space-y-2.5 text-sm text-zinc-600 dark:text-zinc-400">
               <li>
@@ -50,28 +56,10 @@ export const Footer: React.FC<FooterProps> = ({onNavigate}) => {
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate('careers')}
-                  className="hover:text-zinc-950 dark:hover:text-zinc-100"
-                >
-                  Careers
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
                   onClick={() => onNavigate('contact')}
                   className="hover:text-zinc-950 dark:hover:text-zinc-100"
                 >
                   Contact
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('inbox')}
-                  className="hover:text-zinc-950 dark:hover:text-zinc-100"
-                >
-                  Admin Inbox
                 </button>
               </li>
             </ul>

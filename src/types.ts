@@ -3,7 +3,6 @@ export type PageRoute =
   | 'services'
   | 'products'
   | 'about'
-  | 'careers'
   | 'contact'
   | 'inbox';
 
@@ -45,36 +44,12 @@ export interface CaseStudy {
   timeframe: string;
 }
 
-export interface JobOpening {
-  id: string;
-  title: string;
-  department: 'Engineering' | 'AI & Data' | 'Mobile' | 'Product';
-  location: string;
-  type: string;
-  experience: string;
-  summary: string;
-  requirements: string[];
-}
-
-export interface AppointmentApplication {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  roleId: string;
-  roleTitle: string;
-  appointmentDate: string;
-  appointmentSlot: string;
-  portfolioUrl: string;
-  note: string;
-  submittedAt: string;
-}
-
 export interface ContactSubmission {
   id: string;
   name: string;
   company: string;
   email: string;
+  phone: string;
   topic: string;
   budget: string;
   message: string;

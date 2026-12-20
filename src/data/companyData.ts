@@ -1,4 +1,4 @@
-import {CaseStudy, JobOpening, ProcessPhase, ServiceItem, SoftwareProduct} from '../types';
+import {CaseStudy, ProcessPhase, ServiceItem, SoftwareProduct} from '../types';
 
 export const ASSETS = {
   aboutTeam: '/src/assets/images/about_team_studio_1797065658336.jpg',
@@ -165,69 +165,6 @@ export const CASE_STUDIES: CaseStudy[] = [
       'Shipped a native Android Mobile Application backed by an AI Agent triage pipeline for instant route updates.',
     metric: '+112% faster field ticket closure',
     timeframe: 'First 6 months in production',
-  },
-];
-
-export const JOB_OPENINGS: JobOpening[] = [
-  {
-    id: 'senior-fullstack',
-    title: 'Senior Full-Stack Web Engineer',
-    department: 'Engineering',
-    location: 'Remote / Hybrid',
-    type: 'Full-time',
-    experience: '4+ years',
-    summary:
-      'Architect scalable TypeScript web applications and APIs powering our client systems and KainoFlow suite.',
-    requirements: [
-      'Deep fluency in React, TypeScript, Node.js, and PostgreSQL',
-      'Experience designing fault-tolerant REST and WebSocket APIs',
-      'Strong focus on automated testing and maintainable code',
-    ],
-  },
-  {
-    id: 'android-engineer',
-    title: 'Android Mobile Application Engineer',
-    department: 'Mobile',
-    location: 'Remote / Hybrid',
-    type: 'Full-time',
-    experience: '3+ years',
-    summary:
-      'Build responsive, offline-capable Android applications using Kotlin and Jetpack Compose for enterprise clients and KainoDroid.',
-    requirements: [
-      'Production experience with Kotlin, Jetpack Compose, and Room DB',
-      'Understanding of background sync, Play Store releases, and security',
-      'Clean UI implementation matching accessibility standards',
-    ],
-  },
-  {
-    id: 'ai-ml-engineer',
-    title: 'AI Models & Agent Systems Engineer',
-    department: 'AI & Data',
-    location: 'Remote / Hybrid',
-    type: 'Full-time',
-    experience: '3+ years',
-    summary:
-      'Design, fine-tune, and evaluate custom AI models, RAG pipelines, and tool-using autonomous AI agents for client workflows.',
-    requirements: [
-      'Hands-on Python experience with LLM evaluation and vector retrieval',
-      'Experience building structured tool-calling and guardrail layers',
-      'Track record deploying reliable AI services to production',
-    ],
-  },
-  {
-    id: 'solutions-architect',
-    title: 'Technical Product & Solutions Lead',
-    department: 'Product',
-    location: 'Hybrid / Client Liaison',
-    type: 'Full-time',
-    experience: '3+ years',
-    summary:
-      'Work directly with client stakeholders to scope custom websites, mobile apps, and AI agent integrations from discovery to launch.',
-    requirements: [
-      'Strong background scoping B2B software and digital product launches',
-      'Clear communicator comfortable leading live technical workshops',
-      'Working knowledge of web architecture, APIs, and AI capabilities',
-    ],
   },
 ];
 

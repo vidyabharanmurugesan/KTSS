@@ -14,7 +14,6 @@ const NAV_ITEMS: {id: PageRoute; label: string}[] = [
   {id: 'services', label: 'Services'},
   {id: 'products', label: 'Products'},
   {id: 'about', label: 'About'},
-  {id: 'careers', label: 'Careers'},
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({currentPage, onNavigate}) => {
@@ -38,7 +37,7 @@ export const Navbar: React.FC<NavbarProps> = ({currentPage, onNavigate}) => {
           <span>KAINO TECH</span>
         </button>
 
-        {/* Zone 2: 5 concise single-line navigation links */}
+        {/* Zone 2: 4 concise single-line navigation links */}
         <nav
           aria-label="Primary navigation"
           className="hidden md:flex items-center gap-7"
