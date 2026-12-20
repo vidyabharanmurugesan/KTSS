@@ -141,7 +141,7 @@ export const Footer: React.FC<FooterProps> = ({
               Mon–Fri · 09:00–18:30
             </p>
             <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
-              hello@kainotech.com
+              kainotechsoftware@gmail.com
             </p>
           </div>
         </div>

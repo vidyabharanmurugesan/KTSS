@@ -10,6 +10,14 @@ const TIME_SLOTS = ['10:00 AM', '11:30 AM', '02:30 PM', '04:30 PM'];
 
 type DepartmentFilter = 'All' | 'Engineering' | 'Mobile' | 'AI & Data' | 'Product';
 
+function getDefaultAppointmentDate(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 2);
+  if (date.getDay() === 0) date.setDate(date.getDate() + 1);
+  if (date.getDay() === 6) date.setDate(date.getDate() + 2);
+  return date.toISOString().split('T')[0];
+}
+
 export const CareersPage: React.FC = () => {
   const [deptFilter, setDeptFilter] = useState<DepartmentFilter>('All');
   const [modalOpen, setModalOpen] = useState(false);
@@ -18,7 +26,7 @@ export const CareersPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [appointmentDate, setAppointmentDate] = useState('2026-12-18');
+  const [appointmentDate, setAppointmentDate] = useState<string>(getDefaultAppointmentDate);
   const [appointmentSlot, setAppointmentSlot] = useState(TIME_SLOTS[0]);
   const [portfolioUrl, setPortfolioUrl] = useState('');
   const [note, setNote] = useState('');

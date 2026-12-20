@@ -122,7 +122,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                     Direct Engineering &amp; Product Desk
                   </p>
                   <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
-                    hello@kainotech.com · products@kainotech.com
+                    kainotechsoftware@gmail.com
                   </p>
                 </div>
               </div>

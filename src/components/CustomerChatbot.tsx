@@ -34,23 +34,40 @@ const QUICK_LINKS: {label: string; route: PageRoute; topic?: string}[] = [
   {label: 'Book Discovery', route: 'contact', topic: 'Discovery & Technical Scoping'},
 ];
 
-function renderCleanText(text: string) {
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-zinc-950 dark:text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderCleanText(text: string, isUser: boolean) {
   const lines = text.split('\n');
   return (
     <div className="space-y-1.5">
       {lines.map((rawLine, idx) => {
         const line = rawLine.trim();
         if (!line) return <div key={idx} className="h-1" />;
+        if (isUser) {
+          return <p key={idx}>{line}</p>;
+        }
         const isBullet = line.startsWith('- ') || line.startsWith('* ');
         if (isBullet) {
           return (
             <p key={idx} className="flex items-start gap-2">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400" />
-              <span>{line.slice(2)}</span>
+              <span>{renderInlineBold(line.slice(2))}</span>
             </p>
           );
         }
-        return <p key={idx}>{line}</p>;
+        return <p key={idx}>{renderInlineBold(line)}</p>;
       })}
     </div>
   );
@@ -301,7 +318,7 @@ export const CustomerChatbot: React.FC<CustomerChatbotProps> = ({
                           : 'rounded-bl-sm border border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200'
                       }`}
                     >
-                      {renderCleanText(msg.text)}
+                      {renderCleanText(msg.text, isUser)}
                     </div>
                   </motion.div>
                 );

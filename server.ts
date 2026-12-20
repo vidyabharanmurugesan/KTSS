@@ -13,7 +13,7 @@ Your job is to warmly welcome customers, introduce the company clearly, answer q
 
 Facts about KAINO TECH SOFTWARE SOLUTION (strictly adhere to these facts; never invent prices, office addresses, or city names):
 - Company Name: KAINO TECH SOFTWARE SOLUTION (Global Software Delivery Studio)
-- Contact Email: hello@kainotech.com | products@kainotech.com
+- Contact Email: kainotechsoftware@gmail.com
 - Consultation Hours: Mon–Fri, 09:00–18:30 | Phone: +1 (800) 555-0148
 - Track Record: 48+ Web, Android & AI systems in production, 99.98% measured annual service availability, 14-day (2-week) sprint cadence.
 
@@ -60,6 +60,11 @@ const rateBuckets = new Map<string, {count: number; resetAt: number}>();
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
+  if (rateBuckets.size > 500) {
+    for (const [key, val] of rateBuckets) {
+      if (now > val.resetAt) rateBuckets.delete(key);
+    }
+  }
   const bucket = rateBuckets.get(ip);
   if (!bucket || now > bucket.resetAt) {
     rateBuckets.set(ip, {count: 1, resetAt: now + RATE_WINDOW_MS});
@@ -106,6 +111,13 @@ function validateMessages(raw: unknown): IncomingMessage[] | null {
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({limit: '64kb'}));
+app.use((err: unknown, _req: Request, res: Response, next: express.NextFunction) => {
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({error: 'Invalid JSON request body.'});
+    return;
+  }
+  next(err);
+});
 
 const apiKey = process.env.GEMINI_API_KEY?.trim();
 const ai = apiKey
