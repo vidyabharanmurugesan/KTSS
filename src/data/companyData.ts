@@ -1,4 +1,12 @@
-import {CaseStudy, HomeMetrics, ProcessPhase, ServiceItem, SoftwareProduct} from '../types';
+import {
+  AboutContent,
+  CaseStudy,
+  HomeContent,
+  HomeMetrics,
+  ProcessPhase,
+  ServiceItem,
+  SoftwareProduct,
+} from '../types';
 
 export const ASSETS = {
   aboutTeam: '/src/assets/images/about_team_studio_1797065658336.jpg',
@@ -13,6 +21,115 @@ export const DEFAULT_HOME_METRICS: HomeMetrics = {
   productsLabel: 'Developed software products in release',
   sprintValue: '14 Days',
   sprintLabel: 'Predictable sprint delivery cadence',
+};
+
+export const DEFAULT_HOME_CONTENT: HomeContent = {
+  heroKicker: 'KAINO TECH SOFTWARE SOLUTION · Global Delivery',
+  heroHeadline:
+    'Reliable software, mobile apps, and AI systems engineered for production.',
+  heroDescription:
+    'We partner with ambitious businesses to build custom Web Applications, Websites, Android Mobile Applications, AI Models, and autonomous AI Agents—alongside our own developed software products.',
+  heroFootnote:
+    'Web Application · Website · Android Mobile Application · AI Models · AI Agents',
+  capabilitiesEyebrow: 'Engineering Capabilities',
+  capabilitiesHeading: 'Focused software, mobile, and AI practices',
+  productsSectionEyebrow: 'In-House Developed Products',
+  productsSectionHeading: 'Software products built by KAINO TECH',
+  caseStudiesEyebrow: 'Client Outcomes',
+  caseStudiesHeading: 'Measured impact across production deployments',
+  ctaEyebrow: 'Start a Conversation',
+  ctaHeading: 'Select what you are building next',
+  ctaDescription:
+    'Choose a track below to open our project inquiry builder with your topic pre-configured. Our engineering leads respond within one business day.',
+  caseStudies: [
+    {
+      id: 'fintech-web-platform',
+      client: 'Veridian Clearing Systems',
+      sector: 'Web Application & AI Models',
+      title: 'Automated Multi-Entity Reconciliation & Document Extraction Platform',
+      challenge:
+        'Operations teams spent 35+ hours each week manually extracting figures from multi-format settlement statements.',
+      outcome:
+        'Delivered a custom Web Application paired with a calibrated document AI model and human verification queue.',
+      metric: '-78% reconciliation cycle time',
+      timeframe: 'Measured over 90 days post-launch',
+    },
+    {
+      id: 'android-field-fleet',
+      client: 'Meridian Field Logistics',
+      sector: 'Android Mobile & AI Agents',
+      title: 'Offline Android Dispatch App with Automated Ticket Routing Agents',
+      challenge:
+        'Field technicians struggled with dropped mobile connectivity and slow manual support escalations.',
+      outcome:
+        'Shipped a native Android Mobile Application backed by an AI Agent triage pipeline for instant route updates.',
+      metric: '+112% faster field ticket closure',
+      timeframe: 'First 6 months in production',
+    },
+  ],
+};
+
+export const DEFAULT_ABOUT_CONTENT: AboutContent = {
+  eyebrow: 'About Us · KAINO TECH SOFTWARE SOLUTION',
+  headline: 'An engineering company built on calm execution and accountable teams.',
+  description:
+    'KAINO TECH SOFTWARE SOLUTION brings senior software architects, Android mobile engineers, and applied AI specialists together under one roof. Whether we are building custom client software or advancing our in-house products, every engagement stays directly in the hands of the team that writes and supports the code.',
+  imageAlt:
+    'KAINO TECH SOFTWARE SOLUTION engineering and design team collaborating in studio',
+  timelineEyebrow: 'Company Trajectory',
+  timelineHeading: 'How KAINO TECH evolved',
+  milestones: [
+    {
+      year: '2021',
+      title: 'Foundation of KAINO TECH SOFTWARE SOLUTION',
+      detail:
+        'Started as an independent software engineering practice focused on custom Web Applications and Websites for growing businesses.',
+    },
+    {
+      year: '2023',
+      title: 'Android Mobile & Multi-Platform Expansion',
+      detail:
+        'Expanded into native Kotlin Android Mobile Applications and resilient cloud-backed systems for enterprise field teams.',
+    },
+    {
+      year: '2025',
+      title: 'AI Models, AI Agents & Developed Products',
+      detail:
+        'Launched our applied AI engineering division alongside KainoFlow, KainoDroid, and KainoMind software products.',
+    },
+    {
+      year: '2026',
+      title: '48+ Production Deployments Worldwide',
+      detail:
+        'Operating dedicated engineering squads across Web Applications, Websites, Android Apps, AI Models, and AI Agents.',
+    },
+  ],
+  principlesEyebrow: 'Operating Philosophy',
+  principlesHeading: 'Principles that guide every release',
+  principles: [
+    {
+      number: '01',
+      title: 'Clarity Before Code',
+      description:
+        'Every engagement begins by mapping real operational bottlenecks before a single architecture diagram or model pipeline is drafted.',
+    },
+    {
+      number: '02',
+      title: 'Measurable Craft',
+      description:
+        'We judge software by execution speed, reliability, and team adoption—never by feature bloat or visual gimmicks.',
+    },
+    {
+      number: '03',
+      title: 'Long-Term Ownership',
+      description:
+        'We build systems and AI workflows we are proud to support years after launch, complete with documentation and clean handover.',
+    },
+  ],
+  ctaHeading: 'Ready to plan your next software system?',
+  ctaDescription:
+    'Speak directly with our engineering leadership to scope timelines, architecture, and delivery milestones.',
+  ctaButtonLabel: 'Contact Leadership',
 };
 
 export const SERVICES: ServiceItem[] = [

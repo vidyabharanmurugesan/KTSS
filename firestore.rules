@@ -214,6 +214,107 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHomeContent(data) {
+      return data.keys().hasAll([
+          'heroKicker',
+          'heroHeadline',
+          'heroDescription',
+          'heroFootnote',
+          'capabilitiesEyebrow',
+          'capabilitiesHeading',
+          'productsSectionEyebrow',
+          'productsSectionHeading',
+          'caseStudiesEyebrow',
+          'caseStudiesHeading',
+          'ctaEyebrow',
+          'ctaHeading',
+          'ctaDescription',
+          'caseStudies',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'heroKicker',
+          'heroHeadline',
+          'heroDescription',
+          'heroFootnote',
+          'capabilitiesEyebrow',
+          'capabilitiesHeading',
+          'productsSectionEyebrow',
+          'productsSectionHeading',
+          'caseStudiesEyebrow',
+          'caseStudiesHeading',
+          'ctaEyebrow',
+          'ctaHeading',
+          'ctaDescription',
+          'caseStudies',
+          'updatedAt'
+        ])
+        && data.heroKicker is string && data.heroKicker.size() >= 1 && data.heroKicker.size() <= 120
+        && data.heroHeadline is string && data.heroHeadline.size() >= 1 && data.heroHeadline.size() <= 200
+        && data.heroDescription is string && data.heroDescription.size() >= 1 && data.heroDescription.size() <= 500
+        && data.heroFootnote is string && data.heroFootnote.size() >= 1 && data.heroFootnote.size() <= 200
+        && data.capabilitiesEyebrow is string && data.capabilitiesEyebrow.size() >= 1 && data.capabilitiesEyebrow.size() <= 80
+        && data.capabilitiesHeading is string && data.capabilitiesHeading.size() >= 1 && data.capabilitiesHeading.size() <= 160
+        && data.productsSectionEyebrow is string && data.productsSectionEyebrow.size() >= 1 && data.productsSectionEyebrow.size() <= 80
+        && data.productsSectionHeading is string && data.productsSectionHeading.size() >= 1 && data.productsSectionHeading.size() <= 160
+        && data.caseStudiesEyebrow is string && data.caseStudiesEyebrow.size() >= 1 && data.caseStudiesEyebrow.size() <= 80
+        && data.caseStudiesHeading is string && data.caseStudiesHeading.size() >= 1 && data.caseStudiesHeading.size() <= 160
+        && data.ctaEyebrow is string && data.ctaEyebrow.size() >= 1 && data.ctaEyebrow.size() <= 80
+        && data.ctaHeading is string && data.ctaHeading.size() >= 1 && data.ctaHeading.size() <= 160
+        && data.ctaDescription is string && data.ctaDescription.size() >= 1 && data.ctaDescription.size() <= 400
+        && isValidBoundedList(data.caseStudies, 6)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAboutContent(data) {
+      return data.keys().hasAll([
+          'eyebrow',
+          'headline',
+          'description',
+          'imageAlt',
+          'timelineEyebrow',
+          'timelineHeading',
+          'milestones',
+          'principlesEyebrow',
+          'principlesHeading',
+          'principles',
+          'ctaHeading',
+          'ctaDescription',
+          'ctaButtonLabel',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'eyebrow',
+          'headline',
+          'description',
+          'imageAlt',
+          'timelineEyebrow',
+          'timelineHeading',
+          'milestones',
+          'principlesEyebrow',
+          'principlesHeading',
+          'principles',
+          'ctaHeading',
+          'ctaDescription',
+          'ctaButtonLabel',
+          'updatedAt'
+        ])
+        && data.eyebrow is string && data.eyebrow.size() >= 1 && data.eyebrow.size() <= 120
+        && data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 200
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 800
+        && data.imageAlt is string && data.imageAlt.size() >= 1 && data.imageAlt.size() <= 200
+        && data.timelineEyebrow is string && data.timelineEyebrow.size() >= 1 && data.timelineEyebrow.size() <= 80
+        && data.timelineHeading is string && data.timelineHeading.size() >= 1 && data.timelineHeading.size() <= 160
+        && isValidBoundedList(data.milestones, 8)
+        && data.principlesEyebrow is string && data.principlesEyebrow.size() >= 1 && data.principlesEyebrow.size() <= 80
+        && data.principlesHeading is string && data.principlesHeading.size() >= 1 && data.principlesHeading.size() <= 160
+        && isValidBoundedList(data.principles, 6)
+        && data.ctaHeading is string && data.ctaHeading.size() >= 1 && data.ctaHeading.size() <= 160
+        && data.ctaDescription is string && data.ctaDescription.size() >= 1 && data.ctaDescription.size() <= 400
+        && data.ctaButtonLabel is string && data.ctaButtonLabel.size() >= 1 && data.ctaButtonLabel.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
     // Admin membership lookup (managed strictly out-of-band via Firebase Console)
     match /admins/{userId} {
       allow get: if isAdmin() && isValidId(userId);
@@ -252,6 +353,19 @@ service cloud.firestore {
         && isValidHomeMetrics(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && metricId == 'home';
+    }
+
+    // Publicly readable Home & About page content (editable exclusively by verified admins)
+    match /siteContent/{pageId} {
+      allow get: if pageId in ['home', 'about'];
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && incoming().updatedAt == request.time
+        && (
+          (pageId == 'home' && isValidHomeContent(incoming()))
+          || (pageId == 'about' && isValidAboutContent(incoming()))
+        );
+      allow delete: if isAdmin() && pageId in ['home', 'about'];
     }
 
     // Public project & product inquiries (write-only for visitors; full triage for verified admins)

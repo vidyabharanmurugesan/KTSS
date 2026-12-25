@@ -10,9 +10,24 @@ import {
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
-import {DEFAULT_HOME_METRICS, DEVELOPED_PRODUCTS, SERVICES} from '../data/companyData';
+import {
+  DEFAULT_ABOUT_CONTENT,
+  DEFAULT_HOME_CONTENT,
+  DEFAULT_HOME_METRICS,
+  DEVELOPED_PRODUCTS,
+  SERVICES,
+} from '../data/companyData';
 import {db, handleFirestoreError, OperationType} from '../firebase';
-import {HomeMetrics, ServiceItem, SoftwareProduct} from '../types';
+import {
+  AboutContent,
+  AboutMilestone,
+  CaseStudy,
+  HomeContent,
+  HomeMetrics,
+  LeadershipPrinciple,
+  ServiceItem,
+  SoftwareProduct,
+} from '../types';
 
 export type ServiceInput = Omit<ServiceItem, 'id'> & {id?: string};
 export type ProductInput = Omit<SoftwareProduct, 'id'> & {id?: string};
@@ -21,9 +36,13 @@ interface CatalogContextValue {
   services: ServiceItem[];
   products: SoftwareProduct[];
   homeMetrics: HomeMetrics;
+  homeContent: HomeContent;
+  aboutContent: AboutContent;
   servicesFromCloud: boolean;
   productsFromCloud: boolean;
   homeMetricsFromCloud: boolean;
+  homeContentFromCloud: boolean;
+  aboutContentFromCloud: boolean;
   catalogLoading: boolean;
   saveService: (input: ServiceInput) => Promise<void>;
   deleteService: (id: string) => Promise<void>;
@@ -33,6 +52,10 @@ interface CatalogContextValue {
   restoreDefaultProducts: () => Promise<void>;
   saveHomeMetrics: (input: HomeMetrics) => Promise<void>;
   restoreDefaultHomeMetrics: () => Promise<void>;
+  saveHomeContent: (input: HomeContent) => Promise<void>;
+  restoreDefaultHomeContent: () => Promise<void>;
+  saveAboutContent: (input: AboutContent) => Promise<void>;
+  restoreDefaultAboutContent: () => Promise<void>;
 }
 
 const CatalogContext = createContext<CatalogContextValue | null>(null);
@@ -110,6 +133,154 @@ function normalizeHomeMetricsPayload(input: HomeMetrics) {
   };
 }
 
+function safeString(val: unknown, fallback: string, maxLen: number): string {
+  return typeof val === 'string' && val.trim() ? val.trim().slice(0, maxLen) : fallback;
+}
+
+function normalizeCaseStudies(raw: unknown): CaseStudy[] {
+  if (!Array.isArray(raw)) return DEFAULT_HOME_CONTENT.caseStudies;
+  const cleaned: CaseStudy[] = raw
+    .map((item, idx) => {
+      if (typeof item !== 'object' || item === null) return null;
+      const obj = item as Partial<CaseStudy>;
+      const title = typeof obj.title === 'string' ? obj.title.trim().slice(0, 180) : '';
+      const client = typeof obj.client === 'string' ? obj.client.trim().slice(0, 120) : '';
+      if (!title || !client) return null;
+      const id =
+        typeof obj.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(obj.id.trim())
+          ? obj.id.trim()
+          : makeSafeId(title, `study-${idx + 1}`);
+      return {
+        id,
+        client,
+        sector: typeof obj.sector === 'string' ? obj.sector.trim().slice(0, 120) : '',
+        title,
+        challenge: typeof obj.challenge === 'string' ? obj.challenge.trim().slice(0, 500) : '',
+        outcome: typeof obj.outcome === 'string' ? obj.outcome.trim().slice(0, 500) : '',
+        metric: typeof obj.metric === 'string' ? obj.metric.trim().slice(0, 100) : '',
+        timeframe: typeof obj.timeframe === 'string' ? obj.timeframe.trim().slice(0, 100) : '',
+      };
+    })
+    .filter((item): item is CaseStudy => item !== null)
+    .slice(0, 6);
+  return cleaned;
+}
+
+function normalizeHomeContentPayload(input: HomeContent) {
+  return {
+    heroKicker: safeString(input.heroKicker, DEFAULT_HOME_CONTENT.heroKicker, 120),
+    heroHeadline: safeString(input.heroHeadline, DEFAULT_HOME_CONTENT.heroHeadline, 200),
+    heroDescription: safeString(input.heroDescription, DEFAULT_HOME_CONTENT.heroDescription, 500),
+    heroFootnote: safeString(input.heroFootnote, DEFAULT_HOME_CONTENT.heroFootnote, 200),
+    capabilitiesEyebrow: safeString(
+      input.capabilitiesEyebrow,
+      DEFAULT_HOME_CONTENT.capabilitiesEyebrow,
+      80,
+    ),
+    capabilitiesHeading: safeString(
+      input.capabilitiesHeading,
+      DEFAULT_HOME_CONTENT.capabilitiesHeading,
+      160,
+    ),
+    productsSectionEyebrow: safeString(
+      input.productsSectionEyebrow,
+      DEFAULT_HOME_CONTENT.productsSectionEyebrow,
+      80,
+    ),
+    productsSectionHeading: safeString(
+      input.productsSectionHeading,
+      DEFAULT_HOME_CONTENT.productsSectionHeading,
+      160,
+    ),
+    caseStudiesEyebrow: safeString(
+      input.caseStudiesEyebrow,
+      DEFAULT_HOME_CONTENT.caseStudiesEyebrow,
+      80,
+    ),
+    caseStudiesHeading: safeString(
+      input.caseStudiesHeading,
+      DEFAULT_HOME_CONTENT.caseStudiesHeading,
+      160,
+    ),
+    ctaEyebrow: safeString(input.ctaEyebrow, DEFAULT_HOME_CONTENT.ctaEyebrow, 80),
+    ctaHeading: safeString(input.ctaHeading, DEFAULT_HOME_CONTENT.ctaHeading, 160),
+    ctaDescription: safeString(input.ctaDescription, DEFAULT_HOME_CONTENT.ctaDescription, 400),
+    caseStudies: normalizeCaseStudies(input.caseStudies),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function normalizeMilestones(raw: unknown): AboutMilestone[] {
+  if (!Array.isArray(raw)) return DEFAULT_ABOUT_CONTENT.milestones;
+  return raw
+    .map((item) => {
+      if (typeof item !== 'object' || item === null) return null;
+      const obj = item as Partial<AboutMilestone>;
+      const year = typeof obj.year === 'string' ? obj.year.trim().slice(0, 20) : '';
+      const title = typeof obj.title === 'string' ? obj.title.trim().slice(0, 140) : '';
+      const detail = typeof obj.detail === 'string' ? obj.detail.trim().slice(0, 500) : '';
+      if (!year || !title) return null;
+      return {year, title, detail};
+    })
+    .filter((item): item is AboutMilestone => item !== null)
+    .slice(0, 8);
+}
+
+function normalizePrinciples(raw: unknown): LeadershipPrinciple[] {
+  if (!Array.isArray(raw)) return DEFAULT_ABOUT_CONTENT.principles;
+  return raw
+    .map((item, idx) => {
+      if (typeof item !== 'object' || item === null) return null;
+      const obj = item as Partial<LeadershipPrinciple>;
+      const title = typeof obj.title === 'string' ? obj.title.trim().slice(0, 120) : '';
+      const description =
+        typeof obj.description === 'string' ? obj.description.trim().slice(0, 500) : '';
+      if (!title) return null;
+      const number =
+        typeof obj.number === 'string' && obj.number.trim()
+          ? obj.number.trim().slice(0, 10)
+          : String(idx + 1).padStart(2, '0');
+      return {number, title, description};
+    })
+    .filter((item): item is LeadershipPrinciple => item !== null)
+    .slice(0, 6);
+}
+
+function normalizeAboutContentPayload(input: AboutContent) {
+  return {
+    eyebrow: safeString(input.eyebrow, DEFAULT_ABOUT_CONTENT.eyebrow, 120),
+    headline: safeString(input.headline, DEFAULT_ABOUT_CONTENT.headline, 200),
+    description: safeString(input.description, DEFAULT_ABOUT_CONTENT.description, 800),
+    imageAlt: safeString(input.imageAlt, DEFAULT_ABOUT_CONTENT.imageAlt, 200),
+    timelineEyebrow: safeString(
+      input.timelineEyebrow,
+      DEFAULT_ABOUT_CONTENT.timelineEyebrow,
+      80,
+    ),
+    timelineHeading: safeString(
+      input.timelineHeading,
+      DEFAULT_ABOUT_CONTENT.timelineHeading,
+      160,
+    ),
+    milestones: normalizeMilestones(input.milestones),
+    principlesEyebrow: safeString(
+      input.principlesEyebrow,
+      DEFAULT_ABOUT_CONTENT.principlesEyebrow,
+      80,
+    ),
+    principlesHeading: safeString(
+      input.principlesHeading,
+      DEFAULT_ABOUT_CONTENT.principlesHeading,
+      160,
+    ),
+    principles: normalizePrinciples(input.principles),
+    ctaHeading: safeString(input.ctaHeading, DEFAULT_ABOUT_CONTENT.ctaHeading, 160),
+    ctaDescription: safeString(input.ctaDescription, DEFAULT_ABOUT_CONTENT.ctaDescription, 400),
+    ctaButtonLabel: safeString(input.ctaButtonLabel, DEFAULT_ABOUT_CONTENT.ctaButtonLabel, 60),
+    updatedAt: serverTimestamp(),
+  };
+}
+
 function sortServices(list: ServiceItem[]): ServiceItem[] {
   return [...list].sort((a, b) => {
     const numA = parseInt(a.number, 10);
@@ -129,9 +300,13 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
   const [cloudServices, setCloudServices] = useState<ServiceItem[] | null>(null);
   const [cloudProducts, setCloudProducts] = useState<SoftwareProduct[] | null>(null);
   const [cloudMetrics, setCloudMetrics] = useState<HomeMetrics | null>(null);
+  const [cloudHomeContent, setCloudHomeContent] = useState<HomeContent | null>(null);
+  const [cloudAboutContent, setCloudAboutContent] = useState<AboutContent | null>(null);
   const [servicesLoaded, setServicesLoaded] = useState(false);
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [metricsLoaded, setMetricsLoaded] = useState(false);
+  const [homeContentLoaded, setHomeContentLoaded] = useState(false);
+  const [aboutContentLoaded, setAboutContentLoaded] = useState(false);
 
   useEffect(() => {
     const servicesQuery = query(collection(db, 'services'), limit(50));
@@ -260,19 +435,134 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       },
     );
 
+    const homeContentRef = doc(db, 'siteContent', 'home');
+    const unsubscribeHomeContent = onSnapshot(
+      homeContentRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setCloudHomeContent(null);
+        } else {
+          const d = snap.data() as Partial<HomeContent>;
+          setCloudHomeContent({
+            heroKicker: safeString(d.heroKicker, DEFAULT_HOME_CONTENT.heroKicker, 120),
+            heroHeadline: safeString(d.heroHeadline, DEFAULT_HOME_CONTENT.heroHeadline, 200),
+            heroDescription: safeString(
+              d.heroDescription,
+              DEFAULT_HOME_CONTENT.heroDescription,
+              500,
+            ),
+            heroFootnote: safeString(d.heroFootnote, DEFAULT_HOME_CONTENT.heroFootnote, 200),
+            capabilitiesEyebrow: safeString(
+              d.capabilitiesEyebrow,
+              DEFAULT_HOME_CONTENT.capabilitiesEyebrow,
+              80,
+            ),
+            capabilitiesHeading: safeString(
+              d.capabilitiesHeading,
+              DEFAULT_HOME_CONTENT.capabilitiesHeading,
+              160,
+            ),
+            productsSectionEyebrow: safeString(
+              d.productsSectionEyebrow,
+              DEFAULT_HOME_CONTENT.productsSectionEyebrow,
+              80,
+            ),
+            productsSectionHeading: safeString(
+              d.productsSectionHeading,
+              DEFAULT_HOME_CONTENT.productsSectionHeading,
+              160,
+            ),
+            caseStudiesEyebrow: safeString(
+              d.caseStudiesEyebrow,
+              DEFAULT_HOME_CONTENT.caseStudiesEyebrow,
+              80,
+            ),
+            caseStudiesHeading: safeString(
+              d.caseStudiesHeading,
+              DEFAULT_HOME_CONTENT.caseStudiesHeading,
+              160,
+            ),
+            ctaEyebrow: safeString(d.ctaEyebrow, DEFAULT_HOME_CONTENT.ctaEyebrow, 80),
+            ctaHeading: safeString(d.ctaHeading, DEFAULT_HOME_CONTENT.ctaHeading, 160),
+            ctaDescription: safeString(d.ctaDescription, DEFAULT_HOME_CONTENT.ctaDescription, 400),
+            caseStudies: normalizeCaseStudies(d.caseStudies),
+          });
+        }
+        setHomeContentLoaded(true);
+      },
+      (err) => {
+        console.warn('Could not sync home page content:', err);
+        setHomeContentLoaded(true);
+      },
+    );
+
+    const aboutContentRef = doc(db, 'siteContent', 'about');
+    const unsubscribeAboutContent = onSnapshot(
+      aboutContentRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setCloudAboutContent(null);
+        } else {
+          const d = snap.data() as Partial<AboutContent>;
+          setCloudAboutContent({
+            eyebrow: safeString(d.eyebrow, DEFAULT_ABOUT_CONTENT.eyebrow, 120),
+            headline: safeString(d.headline, DEFAULT_ABOUT_CONTENT.headline, 200),
+            description: safeString(d.description, DEFAULT_ABOUT_CONTENT.description, 800),
+            imageAlt: safeString(d.imageAlt, DEFAULT_ABOUT_CONTENT.imageAlt, 200),
+            timelineEyebrow: safeString(
+              d.timelineEyebrow,
+              DEFAULT_ABOUT_CONTENT.timelineEyebrow,
+              80,
+            ),
+            timelineHeading: safeString(
+              d.timelineHeading,
+              DEFAULT_ABOUT_CONTENT.timelineHeading,
+              160,
+            ),
+            milestones: normalizeMilestones(d.milestones),
+            principlesEyebrow: safeString(
+              d.principlesEyebrow,
+              DEFAULT_ABOUT_CONTENT.principlesEyebrow,
+              80,
+            ),
+            principlesHeading: safeString(
+              d.principlesHeading,
+              DEFAULT_ABOUT_CONTENT.principlesHeading,
+              160,
+            ),
+            principles: normalizePrinciples(d.principles),
+            ctaHeading: safeString(d.ctaHeading, DEFAULT_ABOUT_CONTENT.ctaHeading, 160),
+            ctaDescription: safeString(d.ctaDescription, DEFAULT_ABOUT_CONTENT.ctaDescription, 400),
+            ctaButtonLabel: safeString(d.ctaButtonLabel, DEFAULT_ABOUT_CONTENT.ctaButtonLabel, 60),
+          });
+        }
+        setAboutContentLoaded(true);
+      },
+      (err) => {
+        console.warn('Could not sync about page content:', err);
+        setAboutContentLoaded(true);
+      },
+    );
+
     return () => {
       unsubscribeServices();
       unsubscribeProducts();
       unsubscribeMetrics();
+      unsubscribeHomeContent();
+      unsubscribeAboutContent();
     };
   }, []);
 
   const services = cloudServices ?? SERVICES;
   const products = cloudProducts ?? DEVELOPED_PRODUCTS;
   const homeMetrics = cloudMetrics ?? DEFAULT_HOME_METRICS;
+  const homeContent = cloudHomeContent ?? DEFAULT_HOME_CONTENT;
+  const aboutContent = cloudAboutContent ?? DEFAULT_ABOUT_CONTENT;
   const servicesFromCloud = cloudServices !== null;
   const productsFromCloud = cloudProducts !== null;
   const homeMetricsFromCloud = cloudMetrics !== null;
+  const homeContentFromCloud = cloudHomeContent !== null;
+  const aboutContentFromCloud = cloudAboutContent !== null;
 
   const saveService = useCallback(
     async (input: ServiceInput) => {
@@ -448,15 +738,62 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
     }
   }, []);
 
+  const saveHomeContent = useCallback(async (input: HomeContent) => {
+    try {
+      await setDoc(doc(db, 'siteContent', 'home'), normalizeHomeContentPayload(input));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteContent/home');
+    }
+  }, []);
+
+  const restoreDefaultHomeContent = useCallback(async () => {
+    try {
+      await setDoc(
+        doc(db, 'siteContent', 'home'),
+        normalizeHomeContentPayload(DEFAULT_HOME_CONTENT),
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteContent/home');
+    }
+  }, []);
+
+  const saveAboutContent = useCallback(async (input: AboutContent) => {
+    try {
+      await setDoc(doc(db, 'siteContent', 'about'), normalizeAboutContentPayload(input));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteContent/about');
+    }
+  }, []);
+
+  const restoreDefaultAboutContent = useCallback(async () => {
+    try {
+      await setDoc(
+        doc(db, 'siteContent', 'about'),
+        normalizeAboutContentPayload(DEFAULT_ABOUT_CONTENT),
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteContent/about');
+    }
+  }, []);
+
   const value = useMemo<CatalogContextValue>(
     () => ({
       services,
       products,
       homeMetrics,
+      homeContent,
+      aboutContent,
       servicesFromCloud,
       productsFromCloud,
       homeMetricsFromCloud,
-      catalogLoading: !servicesLoaded || !productsLoaded || !metricsLoaded,
+      homeContentFromCloud,
+      aboutContentFromCloud,
+      catalogLoading:
+        !servicesLoaded ||
+        !productsLoaded ||
+        !metricsLoaded ||
+        !homeContentLoaded ||
+        !aboutContentLoaded,
       saveService,
       deleteService,
       restoreDefaultServices,
@@ -465,17 +802,27 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       restoreDefaultProducts,
       saveHomeMetrics,
       restoreDefaultHomeMetrics,
+      saveHomeContent,
+      restoreDefaultHomeContent,
+      saveAboutContent,
+      restoreDefaultAboutContent,
     }),
     [
       services,
       products,
       homeMetrics,
+      homeContent,
+      aboutContent,
       servicesFromCloud,
       productsFromCloud,
       homeMetricsFromCloud,
+      homeContentFromCloud,
+      aboutContentFromCloud,
       servicesLoaded,
       productsLoaded,
       metricsLoaded,
+      homeContentLoaded,
+      aboutContentLoaded,
       saveService,
       deleteService,
       restoreDefaultServices,
@@ -484,6 +831,10 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       restoreDefaultProducts,
       saveHomeMetrics,
       restoreDefaultHomeMetrics,
+      saveHomeContent,
+      restoreDefaultHomeContent,
+      saveAboutContent,
+      restoreDefaultAboutContent,
     ],
   );
 

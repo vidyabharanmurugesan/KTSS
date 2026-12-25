@@ -228,38 +228,67 @@ export async function getGmailMessageDetail(
   };
 }
 
-export async function sendGmailMessage(
-  accessToken: string,
+function buildRawMimeMessage(
   payload: {to: string; subject: string; body: string},
-): Promise<{id: string}> {
+  options: {requireRecipient: boolean},
+): string {
   const cleanTo = payload.to.replace(/[\r\n]+/g, '').trim();
   const cleanSubject = payload.subject.replace(/[\r\n]+/g, ' ').trim();
   const cleanBody = payload.body.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-  if (!SAFE_EMAIL_REGEX.test(cleanTo)) {
-    throw new GmailApiError('Please enter a valid recipient email address.', 400);
-  }
-  if (!cleanSubject) {
-    throw new GmailApiError('Please enter an email subject.', 400);
-  }
-  if (!cleanBody.trim()) {
-    throw new GmailApiError('Please enter an email message.', 400);
+  if (options.requireRecipient) {
+    if (!SAFE_EMAIL_REGEX.test(cleanTo)) {
+      throw new GmailApiError('Please enter a valid recipient email address.', 400);
+    }
+    if (!cleanSubject) {
+      throw new GmailApiError('Please enter an email subject.', 400);
+    }
+    if (!cleanBody.trim()) {
+      throw new GmailApiError('Please enter an email message.', 400);
+    }
+  } else {
+    if (cleanTo && !SAFE_EMAIL_REGEX.test(cleanTo)) {
+      throw new GmailApiError('Please enter a valid recipient email address.', 400);
+    }
+    if (!cleanTo && !cleanSubject && !cleanBody.trim()) {
+      throw new GmailApiError('Add a recipient, subject, or message before saving a draft.', 400);
+    }
   }
 
-  const rawMessage = [
-    `To: ${cleanTo}`,
-    `Subject: ${encodeMimeWord(cleanSubject)}`,
+  const headers: string[] = [];
+  if (cleanTo) headers.push(`To: ${cleanTo}`);
+  if (cleanSubject) headers.push(`Subject: ${encodeMimeWord(cleanSubject)}`);
+  headers.push(
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset="UTF-8"',
     'Content-Transfer-Encoding: 8bit',
     '',
     cleanBody,
-  ].join('\r\n');
+  );
+  return headers.join('\r\n');
+}
 
+export async function sendGmailMessage(
+  accessToken: string,
+  payload: {to: string; subject: string; body: string},
+): Promise<{id: string}> {
+  const rawMessage = buildRawMimeMessage(payload, {requireRecipient: true});
   return gmailFetch<{id: string}>(accessToken, '/messages/send', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({raw: encodeBase64Url(rawMessage)}),
+  });
+}
+
+export async function createGmailDraft(
+  accessToken: string,
+  payload: {to: string; subject: string; body: string},
+): Promise<{id: string}> {
+  const rawMessage = buildRawMimeMessage(payload, {requireRecipient: false});
+  return gmailFetch<{id: string}>(accessToken, '/drafts', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({message: {raw: encodeBase64Url(rawMessage)}}),
   });
 }
 

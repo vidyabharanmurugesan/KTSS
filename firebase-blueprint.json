@@ -314,6 +314,91 @@
         "sprintLabel",
         "updatedAt"
       ]
+    },
+    "HomeContent": {
+      "title": "HomeContent",
+      "description": "Public homepage copy, section headings, and case studies editable exclusively by verified admins.",
+      "type": "object",
+      "properties": {
+        "heroKicker": {"type": "string", "minLength": 1, "maxLength": 120},
+        "heroHeadline": {"type": "string", "minLength": 1, "maxLength": 200},
+        "heroDescription": {"type": "string", "minLength": 1, "maxLength": 500},
+        "heroFootnote": {"type": "string", "minLength": 1, "maxLength": 200},
+        "capabilitiesEyebrow": {"type": "string", "minLength": 1, "maxLength": 80},
+        "capabilitiesHeading": {"type": "string", "minLength": 1, "maxLength": 160},
+        "productsSectionEyebrow": {"type": "string", "minLength": 1, "maxLength": 80},
+        "productsSectionHeading": {"type": "string", "minLength": 1, "maxLength": 160},
+        "caseStudiesEyebrow": {"type": "string", "minLength": 1, "maxLength": 80},
+        "caseStudiesHeading": {"type": "string", "minLength": 1, "maxLength": 160},
+        "ctaEyebrow": {"type": "string", "minLength": 1, "maxLength": 80},
+        "ctaHeading": {"type": "string", "minLength": 1, "maxLength": 160},
+        "ctaDescription": {"type": "string", "minLength": 1, "maxLength": 400},
+        "caseStudies": {
+          "type": "array",
+          "description": "Client outcome case studies shown on the Home page (up to 6)."
+        },
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "heroKicker",
+        "heroHeadline",
+        "heroDescription",
+        "heroFootnote",
+        "capabilitiesEyebrow",
+        "capabilitiesHeading",
+        "productsSectionEyebrow",
+        "productsSectionHeading",
+        "caseStudiesEyebrow",
+        "caseStudiesHeading",
+        "ctaEyebrow",
+        "ctaHeading",
+        "ctaDescription",
+        "caseStudies",
+        "updatedAt"
+      ]
+    },
+    "AboutContent": {
+      "title": "AboutContent",
+      "description": "Public About page copy, company milestones, operating principles, and bottom CTA editable exclusively by verified admins.",
+      "type": "object",
+      "properties": {
+        "eyebrow": {"type": "string", "minLength": 1, "maxLength": 120},
+        "headline": {"type": "string", "minLength": 1, "maxLength": 200},
+        "description": {"type": "string", "minLength": 1, "maxLength": 800},
+        "imageAlt": {"type": "string", "minLength": 1, "maxLength": 200},
+        "timelineEyebrow": {"type": "string", "minLength": 1, "maxLength": 80},
+        "timelineHeading": {"type": "string", "minLength": 1, "maxLength": 160},
+        "milestones": {
+          "type": "array",
+          "description": "Company timeline milestones (up to 8)."
+        },
+        "principlesEyebrow": {"type": "string", "minLength": 1, "maxLength": 80},
+        "principlesHeading": {"type": "string", "minLength": 1, "maxLength": 160},
+        "principles": {
+          "type": "array",
+          "description": "Operating philosophy cards (up to 6)."
+        },
+        "ctaHeading": {"type": "string", "minLength": 1, "maxLength": 160},
+        "ctaDescription": {"type": "string", "minLength": 1, "maxLength": 400},
+        "ctaButtonLabel": {"type": "string", "minLength": 1, "maxLength": 60},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      },
+      "required": [
+        "eyebrow",
+        "headline",
+        "description",
+        "imageAlt",
+        "timelineEyebrow",
+        "timelineHeading",
+        "milestones",
+        "principlesEyebrow",
+        "principlesHeading",
+        "principles",
+        "ctaHeading",
+        "ctaDescription",
+        "ctaButtonLabel",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -346,6 +431,12 @@
         "$ref": "#/entities/HomeMetrics"
       },
       "description": "Publicly readable homepage KPI strip editable exclusively by verified admins."
+    },
+    "/siteContent/{pageId}": {
+      "schema": {
+        "$ref": "#/entities/HomeContent"
+      },
+      "description": "Publicly readable page copy for Home ('home') and About ('about'), editable exclusively by verified admins."
     }
   }
 }

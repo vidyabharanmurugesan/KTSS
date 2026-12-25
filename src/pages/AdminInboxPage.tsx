@@ -20,11 +20,12 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
-  BarChart3,
   CheckCircle2,
   ExternalLink,
   Forward,
+  Home,
   Inbox,
+  Info,
   Layers,
   Loader2,
   Lock,
@@ -40,6 +41,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import {HomeMetricsManager, ProductsManager, ServicesManager} from '../components/CatalogManager';
+import {AboutContentManager, HomeContentManager} from '../components/PageContentManagers';
 import {
   GmailComposeDraft,
   GmailComposeModal,
@@ -47,6 +49,7 @@ import {
   GoogleSignInButton,
 } from '../components/GmailModals';
 import {
+  adminGoogleProvider,
   auth,
   clearCachedGoogleAccessToken,
   COMPANY_EMAIL,
@@ -60,6 +63,7 @@ import {
   setGoogleSignInInProgress,
 } from '../firebase';
 import {
+  createGmailDraft,
   extractEmailAddress,
   getGmailMessageDetail,
   GmailApiError,
@@ -85,7 +89,7 @@ interface StoredInquiry {
   createdAt?: Timestamp | null;
 }
 
-type InboxTab = 'inquiries' | 'services' | 'products' | 'metrics' | 'gmail';
+type InboxTab = 'inquiries' | 'home' | 'services' | 'products' | 'about' | 'gmail';
 type StatusFilter = 'all' | RequestStatus;
 
 const STATUS_OPTIONS: RequestStatus[] = ['new', 'reviewed', 'replied', 'archived'];
@@ -140,6 +144,7 @@ export const AdminInboxPage: React.FC = () => {
 
   const [composeDraft, setComposeDraft] = useState<GmailComposeDraft | null>(null);
   const [sendingGmail, setSendingGmail] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [composeError, setComposeError] = useState('');
   const [trashTarget, setTrashTarget] = useState<{
     id: string;
@@ -254,16 +259,7 @@ export const AdminInboxPage: React.FC = () => {
     setSigningIn(true);
     setGoogleSignInInProgress(true);
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      const accessToken = credential?.accessToken || null;
-      if (accessToken) {
-        setCachedGoogleAccessToken(accessToken);
-        setGmailToken(accessToken);
-      } else {
-        clearCachedGoogleAccessToken();
-        setGmailToken(null);
-      }
+      await signInWithPopup(auth, adminGoogleProvider);
     } catch (err: unknown) {
       const code =
         typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
@@ -275,6 +271,41 @@ export const AdminInboxPage: React.FC = () => {
         setAuthError('Google sign-in is disabled in Firebase Auth. Please enable the Google provider in your console.');
       } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
         setAuthError(`Sign-in did not complete (${code || 'unknown error'}). Please try again.`);
+      }
+    } finally {
+      setGoogleSignInInProgress(false);
+      setSigningIn(false);
+    }
+  };
+
+  const handleConnectGmail = async () => {
+    setAuthError('');
+    setGmailError('');
+    setSigningIn(true);
+    setGoogleSignInInProgress(true);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      const accessToken = credential?.accessToken || null;
+      if (accessToken) {
+        setCachedGoogleAccessToken(accessToken);
+        setGmailToken(accessToken);
+      } else {
+        clearCachedGoogleAccessToken();
+        setGmailToken(null);
+        setGmailError('Google did not return a Gmail access token. Please try connecting again.');
+      }
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+      if (code === 'auth/popup-blocked') {
+        setGmailError('Your browser blocked the Gmail authorization popup. Please allow popups and try again.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setGmailError('This domain is not authorized in Firebase Auth settings.');
+      } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setGmailError(
+          `Gmail connection could not complete (${code || 'access denied'}). If Google shows "Access blocked", add this email as a Test User in Google Cloud OAuth settings.`,
+        );
       }
     } finally {
       setGoogleSignInInProgress(false);
@@ -397,6 +428,39 @@ export const AdminInboxPage: React.FC = () => {
       }
     } finally {
       setSendingGmail(false);
+    }
+  };
+
+  const handleSaveGmailDraft = async (payload: {
+    to: string;
+    subject: string;
+    body: string;
+  }) => {
+    if (!gmailToken) {
+      setComposeError('Your Gmail session expired. Please reconnect with Google.');
+      return;
+    }
+    setSavingDraft(true);
+    setComposeError('');
+    try {
+      await createGmailDraft(gmailToken, payload);
+      setComposeDraft(null);
+      setGmailNotice(
+        `Saved ${payload.subject ? `"${payload.subject}"` : 'message'} to your Gmail Drafts folder.`,
+      );
+      if (activeTab === 'gmail') {
+        void loadGmailMessages(gmailAppliedQuery);
+      }
+    } catch (err: unknown) {
+      if (err instanceof GmailApiError && (err.status === 401 || err.status === 403)) {
+        clearCachedGoogleAccessToken();
+        setGmailToken(null);
+        setComposeError('Gmail session expired or missing draft permission. Please reconnect with Google.');
+      } else {
+        setComposeError(err instanceof Error ? err.message : 'Unable to save draft to Gmail.');
+      }
+    } finally {
+      setSavingDraft(false);
     }
   };
 
@@ -601,8 +665,8 @@ export const AdminInboxPage: React.FC = () => {
               Received Inquiries &amp; Catalog
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-              Review Contact submissions, edit live Services, Products, and homepage metrics, or
-              reply directly from {COMPANY_EMAIL}.
+              Review Contact submissions, edit the live Home, Services, Products, and About pages,
+              or reply directly from {COMPANY_EMAIL}.
             </p>
           </div>
 
@@ -665,6 +729,18 @@ export const AdminInboxPage: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('home')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === 'home'
+                  ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50'
+                  : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
+              }`}
+            >
+              <Home className="h-3.5 w-3.5" />
+              <span>Home</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('services')}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === 'services'
@@ -689,15 +765,15 @@ export const AdminInboxPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('metrics')}
+              onClick={() => setActiveTab('about')}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === 'metrics'
+                activeTab === 'about'
                   ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50'
                   : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
               }`}
             >
-              <BarChart3 className="h-3.5 w-3.5" />
-              <span>Metrics</span>
+              <Info className="h-3.5 w-3.5" />
+              <span>About</span>
             </button>
             <button
               type="button"
@@ -769,12 +845,17 @@ export const AdminInboxPage: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'services' ? (
+        {activeTab === 'home' ? (
+          <div className="space-y-8">
+            <HomeContentManager />
+            <HomeMetricsManager />
+          </div>
+        ) : activeTab === 'services' ? (
           <ServicesManager />
         ) : activeTab === 'products' ? (
           <ProductsManager />
-        ) : activeTab === 'metrics' ? (
-          <HomeMetricsManager />
+        ) : activeTab === 'about' ? (
+          <AboutContentManager />
         ) : activeTab === 'gmail' ? (
           !gmailToken ? (
             <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-14 text-center dark:border-zinc-800 dark:bg-zinc-900">
@@ -798,9 +879,9 @@ export const AdminInboxPage: React.FC = () => {
               )}
               <div className="mt-6 flex justify-center">
                 <GoogleSignInButton
-                  onClick={() => void handleSignIn()}
+                  onClick={() => void handleConnectGmail()}
                   disabled={signingIn}
-                  label={signingIn ? 'Connecting...' : 'Sign in with Google'}
+                  label={signingIn ? 'Connecting...' : 'Connect Gmail with Google'}
                 />
               </div>
             </div>
@@ -1205,10 +1286,12 @@ export const AdminInboxPage: React.FC = () => {
       <GmailComposeModal
         draft={composeDraft}
         sending={sendingGmail}
+        savingDraft={savingDraft}
         error={composeError}
         onClose={() => {
-          if (!sendingGmail) setComposeDraft(null);
+          if (!sendingGmail && !savingDraft) setComposeDraft(null);
         }}
+        onSaveDraft={(payload) => void handleSaveGmailDraft(payload)}
         onConfirmSend={(payload) => void handleConfirmSendGmail(payload)}
       />
 

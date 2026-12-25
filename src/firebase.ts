@@ -24,6 +24,11 @@ export const GMAIL_SCOPES = [
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+// Basic Google Sign-In provider (no restricted Gmail scopes) for Admin Console access.
+export const adminGoogleProvider = new GoogleAuthProvider();
+adminGoogleProvider.setCustomParameters({prompt: 'select_account'});
+
+// Full Google provider requesting Gmail scopes — used only when explicitly connecting Gmail Inbox.
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
 for (const scope of GMAIL_SCOPES) {

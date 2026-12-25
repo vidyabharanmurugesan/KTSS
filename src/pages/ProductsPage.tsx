@@ -40,9 +40,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
   }, [platformFilter, products]);
 
   const activeProduct =
-    filteredProducts.find((p) => p.id === selectedProductId) ??
-    filteredProducts[0] ??
-    products[0];
+    filteredProducts.find((p) => p.id === selectedProductId) ?? filteredProducts[0] ?? null;
 
   const activeDeployment =
     DEPLOYMENT_OPTIONS.find((d) => d.id === deploymentId) ?? DEPLOYMENT_OPTIONS[0];
@@ -120,9 +118,26 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
         </div>
 
         {/* Product Selection Cards */}
+        {filteredProducts.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-dashed border-zinc-300 bg-white px-6 py-14 text-center dark:border-zinc-700 dark:bg-zinc-900">
+            <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              No products found under {platformFilter}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Switch back to All to inspect our available in-house software products.
+            </p>
+            <button
+              type="button"
+              onClick={() => setPlatformFilter('All')}
+              className="mt-4 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            >
+              Show All Products
+            </button>
+          </div>
+        ) : (
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
           {filteredProducts.map((product) => {
-            const selected = product.id === activeProduct.id;
+            const selected = activeProduct?.id === product.id;
             return (
               <motion.button
                 key={product.id}
@@ -159,6 +174,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
             );
           })}
         </div>
+        )}
 
         {/* Detailed Product Specification & Deployment Configurator */}
         {activeProduct && (

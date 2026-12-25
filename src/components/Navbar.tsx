@@ -31,10 +31,10 @@ export const Navbar: React.FC<NavbarProps> = ({currentPage, onNavigate}) => {
         <button
           type="button"
           onClick={() => handleSelect('home')}
-          className="font-display inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-zinc-900 whitespace-nowrap shrink-0 transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 dark:text-zinc-50"
+          className="font-display inline-flex min-w-0 items-center gap-2.5 text-sm font-bold tracking-tight text-zinc-900 whitespace-nowrap transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 sm:text-base dark:text-zinc-50"
         >
           <BrandLogoMark sizeClass="h-8 w-8" />
-          <span>KAINO TECH</span>
+          <span className="truncate">KAINO TECH SOFTWARE SOLUTION</span>
         </button>
 
         {/* Zone 2: 4 concise single-line navigation links */}

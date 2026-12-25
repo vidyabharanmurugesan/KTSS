@@ -78,3 +78,48 @@ export interface HomeMetrics {
   sprintValue: string;
   sprintLabel: string;
 }
+
+export interface HomeContent {
+  heroKicker: string;
+  heroHeadline: string;
+  heroDescription: string;
+  heroFootnote: string;
+  capabilitiesEyebrow: string;
+  capabilitiesHeading: string;
+  productsSectionEyebrow: string;
+  productsSectionHeading: string;
+  caseStudiesEyebrow: string;
+  caseStudiesHeading: string;
+  ctaEyebrow: string;
+  ctaHeading: string;
+  ctaDescription: string;
+  caseStudies: CaseStudy[];
+}
+
+export interface AboutMilestone {
+  year: string;
+  title: string;
+  detail: string;
+}
+
+export interface LeadershipPrinciple {
+  number: string;
+  title: string;
+  description: string;
+}
+
+export interface AboutContent {
+  eyebrow: string;
+  headline: string;
+  description: string;
+  imageAlt: string;
+  timelineEyebrow: string;
+  timelineHeading: string;
+  milestones: AboutMilestone[];
+  principlesEyebrow: string;
+  principlesHeading: string;
+  principles: LeadershipPrinciple[];
+  ctaHeading: string;
+  ctaDescription: string;
+  ctaButtonLabel: string;
+}

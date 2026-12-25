@@ -12,20 +12,46 @@ interface ServicesPageProps {
 
 type CategoryFilter = 'all' | 'web-mobile' | 'ai-systems';
 
-const ESTIMATOR_MODULES = [
-  {id: 'web-application', label: 'Web Application', weeks: 6, squad: '3 Full-Stack Eng'},
-  {id: 'website', label: 'Website', weeks: 3, squad: '2 Web Engineers'},
-  {id: 'android-mobile', label: 'Android Mobile Application', weeks: 6, squad: '2 Android Eng'},
-  {id: 'ai-models', label: 'AI Models', weeks: 5, squad: '2 ML Engineers'},
-  {id: 'ai-agents', label: 'AI Agents', weeks: 4, squad: '2 AI Engineers'},
-];
+const DEFAULT_ESTIMATOR_META: Record<string, {weeks: number; squad: string}> = {
+  'web-application': {weeks: 6, squad: '3 Full-Stack Eng'},
+  website: {weeks: 3, squad: '2 Web Engineers'},
+  'android-mobile': {weeks: 6, squad: '2 Android Eng'},
+  'ai-models': {weeks: 5, squad: '2 ML Engineers'},
+  'ai-agents': {weeks: 4, squad: '2 AI Engineers'},
+};
 
 export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
   const {services} = useCatalog();
   const [filter, setFilter] = useState<CategoryFilter>('all');
   const [expandedId, setExpandedId] = useState<string>(services[0]?.id ?? '');
-  const [selectedModules, setSelectedModules] = useState<string[]>(['web-application']);
+  const [selectedModules, setSelectedModules] = useState<string[]>(() =>
+    services[0]?.id ? [services[0].id] : [],
+  );
   const [pace, setPace] = useState<'standard' | 'accelerated'>('standard');
+
+  const estimatorModules = useMemo(
+    () =>
+      services.map((service) => {
+        const meta = DEFAULT_ESTIMATOR_META[service.id];
+        if (meta) {
+          return {id: service.id, label: service.title, weeks: meta.weeks, squad: meta.squad};
+        }
+        return {
+          id: service.id,
+          label: service.title,
+          weeks: service.category === 'ai-systems' ? 4 : 5,
+          squad: service.category === 'ai-systems' ? '2 AI Engineers' : '2 Full-Stack Eng',
+        };
+      }),
+    [services],
+  );
+
+  const effectiveSelectedModules = useMemo(() => {
+    const validIds = new Set(estimatorModules.map((m) => m.id));
+    const filtered = selectedModules.filter((id) => validIds.has(id));
+    if (filtered.length > 0) return filtered;
+    return estimatorModules[0] ? [estimatorModules[0].id] : [];
+  }, [estimatorModules, selectedModules]);
 
   const filterOptions: {id: CategoryFilter; label: string}[] = [
     {id: 'all', label: `All Services (${services.length})`},
@@ -39,27 +65,34 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
   }, [filter, services]);
 
   const toggleModule = (id: string) => {
-    setSelectedModules((prev) =>
-      prev.includes(id)
-        ? prev.length > 1
-          ? prev.filter((item) => item !== id)
-          : prev
-        : [...prev, id],
-    );
+    setSelectedModules((prev) => {
+      const validIds = new Set(estimatorModules.map((m) => m.id));
+      const base = prev.filter((item) => validIds.has(item));
+      const current = base.length > 0 ? base : estimatorModules[0] ? [estimatorModules[0].id] : [];
+      return current.includes(id)
+        ? current.length > 1
+          ? current.filter((item) => item !== id)
+          : current
+        : [...current, id];
+    });
   };
 
   const estimate = useMemo(() => {
-    const picked = ESTIMATOR_MODULES.filter((m) => selectedModules.includes(m.id));
+    const picked = estimatorModules.filter((m) => effectiveSelectedModules.includes(m.id));
     const baseWeeks = picked.reduce((acc, m) => acc + m.weeks, 0);
     const adjustedWeeks =
-      pace === 'accelerated' ? Math.max(3, Math.round(baseWeeks * 0.72)) : baseWeeks;
-    const sprints = Math.max(2, Math.ceil(adjustedWeeks / 2));
+      picked.length === 0
+        ? 0
+        : pace === 'accelerated'
+          ? Math.max(3, Math.round(baseWeeks * 0.72))
+          : baseWeeks;
+    const sprints = picked.length === 0 ? 0 : Math.max(2, Math.ceil(adjustedWeeks / 2));
     return {
       picked,
       weeks: adjustedWeeks,
       sprints,
     };
-  }, [selectedModules, pace]);
+  }, [estimatorModules, effectiveSelectedModules, pace]);
 
   return (
     <div className="space-y-20 pb-24">
@@ -81,8 +114,9 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
             Web Applications, Websites, Android Apps, AI Models &amp; AI Agents.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Inspect our five dedicated engineering service lines below, review technical
-            deliverables, or configure your project delivery estimate before booking a call.
+            Inspect our {services.length} dedicated engineering service line
+            {services.length === 1 ? '' : 's'} below, review technical deliverables, or configure
+            your project delivery estimate before booking a call.
           </p>
         </motion.div>
       </section>
@@ -129,6 +163,23 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
           </div>
         </div>
 
+        {filteredServices.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-dashed border-zinc-300 bg-white px-6 py-14 text-center dark:border-zinc-700 dark:bg-zinc-900">
+            <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              No services match this category
+            </p>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Try viewing all services to explore our full engineering catalog.
+            </p>
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className="mt-4 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            >
+              Show All Services
+            </button>
+          </div>
+        ) : (
         <motion.div
           layout
           className="mt-8 divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
@@ -220,6 +271,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
             );
           })}
         </motion.div>
+        )}
       </section>
 
       {/* Structured Engineering Delivery Process */}
@@ -231,6 +283,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
       />
 
       {/* Interactive Scope & Sprint Estimator */}
+      {estimatorModules.length > 0 && (
       <Reveal>
         <section className="mx-auto max-w-6xl px-6">
           <div className="rounded-2xl border border-zinc-200 bg-white p-8 md:p-10 dark:border-zinc-800 dark:bg-zinc-900">
@@ -248,8 +301,8 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
                 </p>
 
                 <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {ESTIMATOR_MODULES.map((mod) => {
-                    const active = selectedModules.includes(mod.id);
+                  {estimatorModules.map((mod) => {
+                    const active = effectiveSelectedModules.includes(mod.id);
                     return (
                       <motion.button
                         key={mod.id}
@@ -386,6 +439,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
           </div>
         </section>
       </Reveal>
+      )}
     </div>
   );
 };

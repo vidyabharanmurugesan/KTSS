@@ -6,7 +6,6 @@ import {ProcessSection} from '../components/ProcessSection';
 import {Reveal} from '../components/Reveal';
 import {SpotlightCard} from '../components/SpotlightCard';
 import {useCatalog} from '../context/CatalogContext';
-import {CASE_STUDIES} from '../data/companyData';
 import {PageRoute} from '../types';
 
 interface HomePageProps {
@@ -35,7 +34,7 @@ const QUICK_SCOPES = [
 ];
 
 export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
-  const {services, products, homeMetrics} = useCatalog();
+  const {services, products, homeMetrics, homeContent} = useCatalog();
   const [selectedScopeId, setSelectedScopeId] = useState(QUICK_SCOPES[0].id);
   const activeScope = QUICK_SCOPES.find((s) => s.id === selectedScopeId) ?? QUICK_SCOPES[0];
   const primaryService = services[0];
@@ -56,18 +55,16 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
           >
             <div>
               <p className="text-xs font-semibold tracking-wide text-zinc-500 dark:text-zinc-400">
-                KAINO TECH SOFTWARE SOLUTION · Global Delivery
+                {homeContent.heroKicker}
               </p>
               <h1
                 className="font-display mt-4 font-bold tracking-tight text-zinc-950 dark:text-zinc-50 text-balance"
                 style={{fontSize: 'clamp(2.25rem, 4vw, 3.6rem)', lineHeight: 1.08}}
               >
-                Reliable software, mobile apps, and AI systems engineered for production.
+                {homeContent.heroHeadline}
               </h1>
               <p className="mt-6 max-w-xl text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-                We partner with ambitious businesses to build custom Web Applications,
-                Websites, Android Mobile Applications, AI Models, and autonomous AI Agents—alongside
-                our own developed software products.
+                {homeContent.heroDescription}
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -95,7 +92,7 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
 
             <div className="mt-10 border-t border-zinc-200 pt-6 dark:border-zinc-800">
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Web Application · Website · Android Mobile Application · AI Models · AI Agents
+                {homeContent.heroFootnote}
               </p>
             </div>
           </motion.div>
@@ -205,10 +202,10 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
           <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
             <div>
               <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
-                Engineering Capabilities
+                {homeContent.capabilitiesEyebrow}
               </p>
               <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50 text-balance">
-                Focused software, mobile, and AI practices
+                {homeContent.capabilitiesHeading}
               </h2>
             </div>
             <motion.button
@@ -340,10 +337,10 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
             <div className="flex flex-col items-start justify-between gap-4 border-b border-zinc-200 pb-6 md:flex-row md:items-end dark:border-zinc-800">
               <div>
                 <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
-                  In-House Developed Products
+                  {homeContent.productsSectionEyebrow}
                 </p>
                 <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50 text-balance">
-                  Software products built by KAINO TECH
+                  {homeContent.productsSectionHeading}
                 </h2>
               </div>
               <motion.button
@@ -387,54 +384,56 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
       </Reveal>
 
       {/* Proof of Impact / Case Studies */}
-      <section className="mx-auto max-w-6xl px-6">
-        <Reveal>
-          <div className="mb-8">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Client Outcomes
-            </p>
-            <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50 text-balance">
-              Measured impact across production deployments
-            </h2>
+      {homeContent.caseStudies.length > 0 && (
+        <section className="mx-auto max-w-6xl px-6">
+          <Reveal>
+            <div className="mb-8">
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                {homeContent.caseStudiesEyebrow}
+              </p>
+              <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50 text-balance">
+                {homeContent.caseStudiesHeading}
+              </h2>
+            </div>
+          </Reveal>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {homeContent.caseStudies.map((study, idx) => (
+              <Reveal key={`${study.id}-${idx}`} delay={idx * 0.07}>
+                <motion.article
+                  whileHover={{y: -3}}
+                  transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
+                  className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  <div>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {study.client} · {study.sector}
+                    </p>
+                    <h3 className="font-display mt-3 text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+                      {study.title}
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      {study.challenge}
+                    </p>
+                    <p className="mt-3 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+                      {study.outcome}
+                    </p>
+                  </div>
+
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+                    <span className="font-mono-num text-base font-semibold text-blue-700 dark:text-blue-400">
+                      {study.metric}
+                    </span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {study.timeframe}
+                    </span>
+                  </div>
+                </motion.article>
+              </Reveal>
+            ))}
           </div>
-        </Reveal>
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {CASE_STUDIES.map((study, idx) => (
-            <Reveal key={study.id} delay={idx * 0.07}>
-              <motion.article
-                whileHover={{y: -3}}
-                transition={{duration: 0.18, ease: [0.16, 1, 0.3, 1]}}
-                className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-zinc-900"
-              >
-                <div>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {study.client} · {study.sector}
-                  </p>
-                  <h3 className="font-display mt-3 text-xl font-semibold text-zinc-950 dark:text-zinc-50">
-                    {study.title}
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                    {study.challenge}
-                  </p>
-                  <p className="mt-3 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-                    {study.outcome}
-                  </p>
-                </div>
-
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-5 dark:border-zinc-800">
-                  <span className="font-mono-num text-base font-semibold text-blue-700 dark:text-blue-400">
-                    {study.metric}
-                  </span>
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {study.timeframe}
-                  </span>
-                </div>
-              </motion.article>
-            </Reveal>
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Interactive Scope Launcher */}
       <Reveal>
@@ -443,14 +442,13 @@ export const HomePage: React.FC<HomePageProps> = ({onNavigate}) => {
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-6">
                 <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
-                  Start a Conversation
+                  {homeContent.ctaEyebrow}
                 </p>
                 <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50 text-balance">
-                  Select what you are building next
+                  {homeContent.ctaHeading}
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Choose a track below to open our project inquiry builder with your topic
-                  pre-configured. Our engineering leads respond within one business day.
+                  {homeContent.ctaDescription}
                 </p>
               </div>
 

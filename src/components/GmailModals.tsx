@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {AlertTriangle, Loader2, Mail, Send, Trash2, X} from 'lucide-react';
+import {AlertTriangle, FileText, Loader2, Mail, Send, Trash2, X} from 'lucide-react';
 
 export interface GoogleSignInButtonProps {
   onClick: () => void;
@@ -67,8 +67,10 @@ export interface GmailComposeDraft {
 interface GmailComposeModalProps {
   draft: GmailComposeDraft | null;
   sending: boolean;
+  savingDraft?: boolean;
   error: string;
   onClose: () => void;
+  onSaveDraft?: (payload: {to: string; subject: string; body: string}) => void;
   onConfirmSend: (payload: {
     to: string;
     subject: string;
@@ -80,8 +82,10 @@ interface GmailComposeModalProps {
 export const GmailComposeModal: React.FC<GmailComposeModalProps> = ({
   draft,
   sending,
+  savingDraft = false,
   error,
   onClose,
+  onSaveDraft,
   onConfirmSend,
 }) => {
   const [to, setTo] = useState('');
@@ -120,6 +124,25 @@ export const GmailComposeModal: React.FC<GmailComposeModalProps> = ({
     setStep('confirm');
   };
 
+  const handleSaveDraftClick = () => {
+    if (!onSaveDraft || sending || savingDraft) return;
+    setLocalError('');
+    const trimmedTo = to.trim();
+    if (
+      trimmedTo &&
+      !/^[^\s@<>()\\,;:\r\n]+@[^\s@<>()\\,;:\r\n]+\.[^\s@<>()\\,;:\r\n]+$/.test(trimmedTo)
+    ) {
+      setLocalError('Please enter a valid recipient email address (or leave To blank for a draft).');
+      return;
+    }
+    if (!trimmedTo && !subject.trim() && !body.trim()) {
+      setLocalError('Add a recipient, subject, or message before saving a draft.');
+      return;
+    }
+    onSaveDraft({to: trimmedTo, subject: subject.trim(), body});
+  };
+
+  const isBusy = sending || savingDraft;
   const displayError = localError || error;
 
   return (
@@ -147,7 +170,7 @@ export const GmailComposeModal: React.FC<GmailComposeModalProps> = ({
           </div>
           <button
             type="button"
-            disabled={sending}
+            disabled={isBusy}
             onClick={onClose}
             aria-label="Close compose dialog"
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -221,14 +244,31 @@ export const GmailComposeModal: React.FC<GmailComposeModalProps> = ({
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={onClose}
-                className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
                 Cancel
               </button>
+              {onSaveDraft && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleSaveDraftClick}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  {savingDraft ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FileText className="h-3.5 w-3.5" />
+                  )}
+                  <span>{savingDraft ? 'Saving Draft...' : 'Save to Drafts'}</span>
+                </button>
+              )}
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                disabled={isBusy}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Review &amp; Send</span>
