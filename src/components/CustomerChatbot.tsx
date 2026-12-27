@@ -87,6 +87,13 @@ export const CustomerChatbot: React.FC<CustomerChatbotProps> = ({
 
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const activeAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      activeAbortRef.current?.abort();
+    };
+  }, []);
 
   // Show a warm, non-intrusive intro bubble shortly after the loading screen finishes
   useEffect(() => {
@@ -144,11 +151,20 @@ export const CustomerChatbot: React.FC<CustomerChatbotProps> = ({
         text: role === 'assistant' && text.length > 8000 ? text.slice(0, 8000) : text,
       }));
 
+    const controller = new AbortController();
+    let timedOut = false;
+    activeAbortRef.current = controller;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 22_000);
+
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({messages: payloadMessages}),
+        signal: controller.signal,
       });
 
       const data = (await response.json().catch(() => ({}))) as {
@@ -175,11 +191,22 @@ export const CustomerChatbot: React.FC<CustomerChatbotProps> = ({
         },
       ]);
     } catch {
+      if (controller.signal.aborted && !timedOut) {
+        return;
+      }
       setMessages((prev) =>
         prev.map((m) => (m.id === userMsg.id ? {...m, failed: true} : m)),
       );
-      setErrorMsg('Network connection issue. Please check your connection and try again.');
+      setErrorMsg(
+        timedOut
+          ? 'The assistant took too long to respond. Please try sending your message again.'
+          : 'Network connection issue. Please check your connection and try again.',
+      );
     } finally {
+      window.clearTimeout(timeoutId);
+      if (activeAbortRef.current === controller) {
+        activeAbortRef.current = null;
+      }
       setLoading(false);
     }
   };
@@ -197,6 +224,9 @@ export const CustomerChatbot: React.FC<CustomerChatbotProps> = ({
   };
 
   const handleReset = () => {
+    activeAbortRef.current?.abort();
+    activeAbortRef.current = null;
+    setLoading(false);
     setMessages([WELCOME_MESSAGE]);
     setErrorMsg('');
     setInput('');

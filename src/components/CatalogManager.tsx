@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import {useCatalog} from '../context/CatalogContext';
+import {formatServiceCategoryLabel, SERVICE_CATEGORY_PRESETS} from '../data/companyData';
 import {HomeMetrics, ServiceItem, SoftwareProduct} from '../types';
 
 const INPUT_CLASS =
@@ -52,7 +53,8 @@ export const ServicesManager: React.FC = () => {
   const [editing, setEditing] = useState<ServiceItem | 'new' | null>(null);
   const [number, setNumber] = useState('');
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<ServiceItem['category']>('web-mobile');
+  const [categoryMode, setCategoryMode] = useState<string>('web-mobile');
+  const [customCategory, setCustomCategory] = useState('');
   const [timeline, setTimeline] = useState('');
   const [outcomeMetric, setOutcomeMetric] = useState('');
   const [summary, setSummary] = useState('');
@@ -71,7 +73,8 @@ export const ServicesManager: React.FC = () => {
     setEditing('new');
     setNumber(nextNum);
     setTitle('');
-    setCategory('web-mobile');
+    setCategoryMode('web-mobile');
+    setCustomCategory('');
     setTimeline('4–8 weeks');
     setOutcomeMetric('');
     setSummary('');
@@ -85,7 +88,14 @@ export const ServicesManager: React.FC = () => {
     setEditing(item);
     setNumber(item.number);
     setTitle(item.title);
-    setCategory(item.category);
+    const isPreset = SERVICE_CATEGORY_PRESETS.some((preset) => preset.id === item.category);
+    if (isPreset) {
+      setCategoryMode(item.category);
+      setCustomCategory('');
+    } else {
+      setCategoryMode('other');
+      setCustomCategory(item.category);
+    }
     setTimeline(item.timeline);
     setOutcomeMetric(item.outcomeMetric);
     setSummary(item.summary);
@@ -106,13 +116,20 @@ export const ServicesManager: React.FC = () => {
       return;
     }
 
+    const resolvedCategory =
+      categoryMode === 'other' ? customCategory.trim() : categoryMode;
+    if (!resolvedCategory) {
+      setError('Please enter a custom Practice Category.');
+      return;
+    }
+
     setSaving(true);
     try {
       await saveService({
         id: editing === 'new' ? undefined : editing.id,
         number: number.trim() || '01',
         title: title.trim(),
-        category,
+        category: resolvedCategory,
         timeline: timeline.trim(),
         outcomeMetric: outcomeMetric.trim(),
         summary: summary.trim(),
@@ -292,19 +309,42 @@ export const ServicesManager: React.FC = () => {
               </label>
               <select
                 id="svc-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as ServiceItem['category'])}
+                value={categoryMode}
+                onChange={(e) => setCategoryMode(e.target.value)}
                 className={INPUT_CLASS}
               >
-                <option value="web-mobile" className={OPTION_CLASS}>
-                  Web &amp; Mobile
-                </option>
-                <option value="ai-systems" className={OPTION_CLASS}>
-                  AI Models &amp; Agents
+                {SERVICE_CATEGORY_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id} className={OPTION_CLASS}>
+                    {preset.label}
+                  </option>
+                ))}
+                <option value="other" className={OPTION_CLASS}>
+                  Other (Custom)
                 </option>
               </select>
             </div>
           </div>
+
+          {categoryMode === 'other' && (
+            <div>
+              <label
+                htmlFor="svc-category-custom"
+                className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              >
+                Custom Practice Category *
+              </label>
+              <input
+                id="svc-category-custom"
+                type="text"
+                required
+                maxLength={60}
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder="e.g., Cloud & DevOps, Data Engineering, UI/UX Design"
+                className={INPUT_CLASS}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -450,7 +490,7 @@ export const ServicesManager: React.FC = () => {
                       {item.number}
                     </span>
                     <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                      {item.category === 'ai-systems' ? 'AI Models & Agents' : 'Web & Mobile'}
+                      {formatServiceCategoryLabel(item.category)}
                     </span>
                     <span>{item.timeline}</span>
                     <span>· {item.outcomeMetric}</span>

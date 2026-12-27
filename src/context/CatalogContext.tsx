@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import {
   DEFAULT_ABOUT_CONTENT,
+  DEFAULT_CONTACT_CONTENT,
   DEFAULT_HOME_CONTENT,
   DEFAULT_HOME_METRICS,
   DEVELOPED_PRODUCTS,
@@ -22,6 +23,7 @@ import {
   AboutContent,
   AboutMilestone,
   CaseStudy,
+  ContactContent,
   HomeContent,
   HomeMetrics,
   LeadershipPrinciple,
@@ -38,11 +40,13 @@ interface CatalogContextValue {
   homeMetrics: HomeMetrics;
   homeContent: HomeContent;
   aboutContent: AboutContent;
+  contactContent: ContactContent;
   servicesFromCloud: boolean;
   productsFromCloud: boolean;
   homeMetricsFromCloud: boolean;
   homeContentFromCloud: boolean;
   aboutContentFromCloud: boolean;
+  contactContentFromCloud: boolean;
   catalogLoading: boolean;
   saveService: (input: ServiceInput) => Promise<void>;
   deleteService: (id: string) => Promise<void>;
@@ -56,6 +60,8 @@ interface CatalogContextValue {
   restoreDefaultHomeContent: () => Promise<void>;
   saveAboutContent: (input: AboutContent) => Promise<void>;
   restoreDefaultAboutContent: () => Promise<void>;
+  saveContactContent: (input: ContactContent) => Promise<void>;
+  restoreDefaultContactContent: () => Promise<void>;
 }
 
 const CatalogContext = createContext<CatalogContextValue | null>(null);
@@ -74,7 +80,7 @@ function normalizeServicePayload(input: ServiceInput) {
   return {
     number: input.number.trim().slice(0, 10) || '01',
     title: input.title.trim().slice(0, 120),
-    category: input.category === 'ai-systems' ? 'ai-systems' : 'web-mobile',
+    category: input.category.trim().slice(0, 60) || 'web-mobile',
     summary: input.summary.trim().slice(0, 1000),
     deliverables: input.deliverables
       .map((item) => item.trim().slice(0, 200))
@@ -281,6 +287,43 @@ function normalizeAboutContentPayload(input: AboutContent) {
   };
 }
 
+const CONTACT_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function safeContactEmail(val: unknown, fallback: string): string {
+  if (typeof val === 'string') {
+    const trimmed = val.trim().slice(0, 160);
+    if (trimmed.length >= 5 && CONTACT_EMAIL_REGEX.test(trimmed)) return trimmed;
+  }
+  return fallback;
+}
+
+function normalizeContactContentPayload(input: ContactContent) {
+  return {
+    eyebrow: safeString(input.eyebrow, DEFAULT_CONTACT_CONTENT.eyebrow, 120),
+    headline: safeString(input.headline, DEFAULT_CONTACT_CONTENT.headline, 200),
+    description: safeString(input.description, DEFAULT_CONTACT_CONTENT.description, 600),
+    emailLabel: safeString(input.emailLabel, DEFAULT_CONTACT_CONTENT.emailLabel, 80),
+    email: safeContactEmail(input.email, DEFAULT_CONTACT_CONTENT.email),
+    secondaryEmail:
+      typeof input.secondaryEmail === 'string' && input.secondaryEmail.trim()
+        ? safeContactEmail(input.secondaryEmail, '')
+        : '',
+    hoursLabel: safeString(input.hoursLabel, DEFAULT_CONTACT_CONTENT.hoursLabel, 120),
+    phone: safeString(input.phone, DEFAULT_CONTACT_CONTENT.phone, 40),
+    secondaryPhone:
+      typeof input.secondaryPhone === 'string' ? input.secondaryPhone.trim().slice(0, 40) : '',
+    tertiaryPhone:
+      typeof input.tertiaryPhone === 'string' ? input.tertiaryPhone.trim().slice(0, 40) : '',
+    deliveryLabel: safeString(input.deliveryLabel, DEFAULT_CONTACT_CONTENT.deliveryLabel, 80),
+    deliveryLine1: safeString(input.deliveryLine1, DEFAULT_CONTACT_CONTENT.deliveryLine1, 120),
+    deliveryLine2: safeString(input.deliveryLine2, DEFAULT_CONTACT_CONTENT.deliveryLine2, 120),
+    formHeading: safeString(input.formHeading, DEFAULT_CONTACT_CONTENT.formHeading, 120),
+    formSubtitle: safeString(input.formSubtitle, DEFAULT_CONTACT_CONTENT.formSubtitle, 160),
+    submitLabel: safeString(input.submitLabel, DEFAULT_CONTACT_CONTENT.submitLabel, 80),
+    updatedAt: serverTimestamp(),
+  };
+}
+
 function sortServices(list: ServiceItem[]): ServiceItem[] {
   return [...list].sort((a, b) => {
     const numA = parseInt(a.number, 10);
@@ -302,11 +345,13 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
   const [cloudMetrics, setCloudMetrics] = useState<HomeMetrics | null>(null);
   const [cloudHomeContent, setCloudHomeContent] = useState<HomeContent | null>(null);
   const [cloudAboutContent, setCloudAboutContent] = useState<AboutContent | null>(null);
+  const [cloudContactContent, setCloudContactContent] = useState<ContactContent | null>(null);
   const [servicesLoaded, setServicesLoaded] = useState(false);
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [metricsLoaded, setMetricsLoaded] = useState(false);
   const [homeContentLoaded, setHomeContentLoaded] = useState(false);
   const [aboutContentLoaded, setAboutContentLoaded] = useState(false);
+  const [contactContentLoaded, setContactContentLoaded] = useState(false);
 
   useEffect(() => {
     const servicesQuery = query(collection(db, 'services'), limit(50));
@@ -322,7 +367,10 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
               id: d.id,
               number: typeof data.number === 'string' ? data.number : '01',
               title: typeof data.title === 'string' ? data.title : 'Untitled Service',
-              category: data.category === 'ai-systems' ? 'ai-systems' : 'web-mobile',
+              category:
+                typeof data.category === 'string' && data.category.trim()
+                  ? data.category.trim().slice(0, 60)
+                  : 'web-mobile',
               summary: typeof data.summary === 'string' ? data.summary : '',
               deliverables: Array.isArray(data.deliverables)
                 ? data.deliverables.filter((x): x is string => typeof x === 'string')
@@ -544,12 +592,53 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       },
     );
 
+    const contactContentRef = doc(db, 'siteContent', 'contact');
+    const unsubscribeContactContent = onSnapshot(
+      contactContentRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setCloudContactContent(null);
+        } else {
+          const d = snap.data() as Partial<ContactContent>;
+          setCloudContactContent({
+            eyebrow: safeString(d.eyebrow, DEFAULT_CONTACT_CONTENT.eyebrow, 120),
+            headline: safeString(d.headline, DEFAULT_CONTACT_CONTENT.headline, 200),
+            description: safeString(d.description, DEFAULT_CONTACT_CONTENT.description, 600),
+            emailLabel: safeString(d.emailLabel, DEFAULT_CONTACT_CONTENT.emailLabel, 80),
+            email: safeContactEmail(d.email, DEFAULT_CONTACT_CONTENT.email),
+            secondaryEmail:
+              typeof d.secondaryEmail === 'string' && CONTACT_EMAIL_REGEX.test(d.secondaryEmail.trim())
+                ? d.secondaryEmail.trim().slice(0, 160)
+                : '',
+            hoursLabel: safeString(d.hoursLabel, DEFAULT_CONTACT_CONTENT.hoursLabel, 120),
+            phone: safeString(d.phone, DEFAULT_CONTACT_CONTENT.phone, 40),
+            secondaryPhone:
+              typeof d.secondaryPhone === 'string' ? d.secondaryPhone.trim().slice(0, 40) : '',
+            tertiaryPhone:
+              typeof d.tertiaryPhone === 'string' ? d.tertiaryPhone.trim().slice(0, 40) : '',
+            deliveryLabel: safeString(d.deliveryLabel, DEFAULT_CONTACT_CONTENT.deliveryLabel, 80),
+            deliveryLine1: safeString(d.deliveryLine1, DEFAULT_CONTACT_CONTENT.deliveryLine1, 120),
+            deliveryLine2: safeString(d.deliveryLine2, DEFAULT_CONTACT_CONTENT.deliveryLine2, 120),
+            formHeading: safeString(d.formHeading, DEFAULT_CONTACT_CONTENT.formHeading, 120),
+            formSubtitle: safeString(d.formSubtitle, DEFAULT_CONTACT_CONTENT.formSubtitle, 160),
+            submitLabel: safeString(d.submitLabel, DEFAULT_CONTACT_CONTENT.submitLabel, 80),
+          });
+        }
+        setContactContentLoaded(true);
+      },
+      (err) => {
+        console.warn('Could not sync contact page content:', err);
+        setContactContentLoaded(true);
+      },
+    );
+
     return () => {
       unsubscribeServices();
       unsubscribeProducts();
       unsubscribeMetrics();
       unsubscribeHomeContent();
       unsubscribeAboutContent();
+      unsubscribeContactContent();
     };
   }, []);
 
@@ -558,11 +647,13 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
   const homeMetrics = cloudMetrics ?? DEFAULT_HOME_METRICS;
   const homeContent = cloudHomeContent ?? DEFAULT_HOME_CONTENT;
   const aboutContent = cloudAboutContent ?? DEFAULT_ABOUT_CONTENT;
+  const contactContent = cloudContactContent ?? DEFAULT_CONTACT_CONTENT;
   const servicesFromCloud = cloudServices !== null;
   const productsFromCloud = cloudProducts !== null;
   const homeMetricsFromCloud = cloudMetrics !== null;
   const homeContentFromCloud = cloudHomeContent !== null;
   const aboutContentFromCloud = cloudAboutContent !== null;
+  const contactContentFromCloud = cloudContactContent !== null;
 
   const saveService = useCallback(
     async (input: ServiceInput) => {
@@ -776,6 +867,25 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
     }
   }, []);
 
+  const saveContactContent = useCallback(async (input: ContactContent) => {
+    try {
+      await setDoc(doc(db, 'siteContent', 'contact'), normalizeContactContentPayload(input));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteContent/contact');
+    }
+  }, []);
+
+  const restoreDefaultContactContent = useCallback(async () => {
+    try {
+      await setDoc(
+        doc(db, 'siteContent', 'contact'),
+        normalizeContactContentPayload(DEFAULT_CONTACT_CONTENT),
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'siteContent/contact');
+    }
+  }, []);
+
   const value = useMemo<CatalogContextValue>(
     () => ({
       services,
@@ -783,17 +893,20 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       homeMetrics,
       homeContent,
       aboutContent,
+      contactContent,
       servicesFromCloud,
       productsFromCloud,
       homeMetricsFromCloud,
       homeContentFromCloud,
       aboutContentFromCloud,
+      contactContentFromCloud,
       catalogLoading:
         !servicesLoaded ||
         !productsLoaded ||
         !metricsLoaded ||
         !homeContentLoaded ||
-        !aboutContentLoaded,
+        !aboutContentLoaded ||
+        !contactContentLoaded,
       saveService,
       deleteService,
       restoreDefaultServices,
@@ -806,6 +919,8 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       restoreDefaultHomeContent,
       saveAboutContent,
       restoreDefaultAboutContent,
+      saveContactContent,
+      restoreDefaultContactContent,
     }),
     [
       services,
@@ -813,16 +928,19 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       homeMetrics,
       homeContent,
       aboutContent,
+      contactContent,
       servicesFromCloud,
       productsFromCloud,
       homeMetricsFromCloud,
       homeContentFromCloud,
       aboutContentFromCloud,
+      contactContentFromCloud,
       servicesLoaded,
       productsLoaded,
       metricsLoaded,
       homeContentLoaded,
       aboutContentLoaded,
+      contactContentLoaded,
       saveService,
       deleteService,
       restoreDefaultServices,
@@ -835,6 +953,8 @@ export const CatalogProvider: React.FC<{children: React.ReactNode}> = ({children
       restoreDefaultHomeContent,
       saveAboutContent,
       restoreDefaultAboutContent,
+      saveContactContent,
+      restoreDefaultContactContent,
     ],
   );
 

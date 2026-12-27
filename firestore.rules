@@ -46,8 +46,13 @@ service cloud.firestore {
       return val is string && val in ['new', 'reviewed', 'replied', 'archived'];
     }
 
+    function isValidNewBudget(val) {
+      return val is string && val in ['Under ₹5L', '₹5L – ₹15L', '₹15L – ₹40L', '₹40L+'];
+    }
+
     function isValidBudget(val) {
-      return val is string && val in ['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+'];
+      return isValidNewBudget(val)
+        || (val is string && val in ['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+']);
     }
 
     function isValidPhone(val) {
@@ -134,7 +139,7 @@ service cloud.firestore {
         ])
         && data.number is string && data.number.size() >= 1 && data.number.size() <= 10
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
-        && data.category is string && data.category in ['web-mobile', 'ai-systems']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
         && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
         && isValidBoundedList(data.deliverables, 10)
         && data.outcomeMetric is string && data.outcomeMetric.size() >= 1 && data.outcomeMetric.size() <= 160
@@ -315,6 +320,61 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidContactContent(data) {
+      return data.keys().hasAll([
+          'eyebrow',
+          'headline',
+          'description',
+          'emailLabel',
+          'email',
+          'hoursLabel',
+          'phone',
+          'deliveryLabel',
+          'deliveryLine1',
+          'deliveryLine2',
+          'formHeading',
+          'formSubtitle',
+          'submitLabel',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'eyebrow',
+          'headline',
+          'description',
+          'emailLabel',
+          'email',
+          'secondaryEmail',
+          'hoursLabel',
+          'phone',
+          'secondaryPhone',
+          'tertiaryPhone',
+          'deliveryLabel',
+          'deliveryLine1',
+          'deliveryLine2',
+          'formHeading',
+          'formSubtitle',
+          'submitLabel',
+          'updatedAt'
+        ])
+        && data.eyebrow is string && data.eyebrow.size() >= 1 && data.eyebrow.size() <= 120
+        && data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 200
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 600
+        && data.emailLabel is string && data.emailLabel.size() >= 1 && data.emailLabel.size() <= 80
+        && isValidEmail(data.email)
+        && (!('secondaryEmail' in data) || (data.secondaryEmail is string && (data.secondaryEmail == '' || isValidEmail(data.secondaryEmail))))
+        && data.hoursLabel is string && data.hoursLabel.size() >= 1 && data.hoursLabel.size() <= 120
+        && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40
+        && (!('secondaryPhone' in data) || (data.secondaryPhone is string && data.secondaryPhone.size() <= 40))
+        && (!('tertiaryPhone' in data) || (data.tertiaryPhone is string && data.tertiaryPhone.size() <= 40))
+        && data.deliveryLabel is string && data.deliveryLabel.size() >= 1 && data.deliveryLabel.size() <= 80
+        && data.deliveryLine1 is string && data.deliveryLine1.size() >= 1 && data.deliveryLine1.size() <= 120
+        && data.deliveryLine2 is string && data.deliveryLine2.size() >= 1 && data.deliveryLine2.size() <= 120
+        && data.formHeading is string && data.formHeading.size() >= 1 && data.formHeading.size() <= 120
+        && data.formSubtitle is string && data.formSubtitle.size() >= 1 && data.formSubtitle.size() <= 160
+        && data.submitLabel is string && data.submitLabel.size() >= 1 && data.submitLabel.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
     // Admin membership lookup (managed strictly out-of-band via Firebase Console)
     match /admins/{userId} {
       allow get: if isAdmin() && isValidId(userId);
@@ -355,17 +415,18 @@ service cloud.firestore {
       allow delete: if isAdmin() && metricId == 'home';
     }
 
-    // Publicly readable Home & About page content (editable exclusively by verified admins)
+    // Publicly readable Home, About & Contact Us page content (editable exclusively by verified admins)
     match /siteContent/{pageId} {
-      allow get: if pageId in ['home', 'about'];
+      allow get: if pageId in ['home', 'about', 'contact'];
       allow list: if false;
       allow create, update: if isAdmin()
         && incoming().updatedAt == request.time
         && (
           (pageId == 'home' && isValidHomeContent(incoming()))
           || (pageId == 'about' && isValidAboutContent(incoming()))
+          || (pageId == 'contact' && isValidContactContent(incoming()))
         );
-      allow delete: if isAdmin() && pageId in ['home', 'about'];
+      allow delete: if isAdmin() && pageId in ['home', 'about', 'contact'];
     }
 
     // Public project & product inquiries (write-only for visitors; full triage for verified admins)
@@ -374,6 +435,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(inquiryId)
         && isValidContactInquiry(incoming())
+        && isValidNewBudget(incoming().budget)
         && 'phone' in incoming()
         && isValidPhone(incoming().phone)
         && incoming().status == 'new'

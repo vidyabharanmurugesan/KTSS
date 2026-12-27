@@ -25,7 +25,7 @@ export interface ServiceItem {
   id: string;
   number: string;
   title: string;
-  category: 'web-mobile' | 'ai-systems';
+  category: string;
   summary: string;
   deliverables: string[];
   outcomeMetric: string;
@@ -122,4 +122,23 @@ export interface AboutContent {
   ctaHeading: string;
   ctaDescription: string;
   ctaButtonLabel: string;
+}
+
+export interface ContactContent {
+  eyebrow: string;
+  headline: string;
+  description: string;
+  emailLabel: string;
+  email: string;
+  secondaryEmail?: string;
+  hoursLabel: string;
+  phone: string;
+  secondaryPhone?: string;
+  tertiaryPhone?: string;
+  deliveryLabel: string;
+  deliveryLine1: string;
+  deliveryLine2: string;
+  formHeading: string;
+  formSubtitle: string;
+  submitLabel: string;
 }

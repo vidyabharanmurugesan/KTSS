@@ -12,6 +12,7 @@ import {
   AboutContent,
   AboutMilestone,
   CaseStudy,
+  ContactContent,
   HomeContent,
   LeadershipPrinciple,
 } from '../types';
@@ -1239,6 +1240,470 @@ export const AboutContentManager: React.FC = () => {
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             <span>{saving ? 'Saving...' : 'Save About Page'}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+const CONTACT_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const ContactContentManager: React.FC = () => {
+  const {
+    contactContent,
+    contactContentFromCloud,
+    saveContactContent,
+    restoreDefaultContactContent,
+  } = useCatalog();
+
+  const [draft, setDraft] = useState<ContactContent>(contactContent);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!dirty) {
+      setDraft(contactContent);
+    }
+  }, [contactContent, dirty]);
+
+  const updateField = <K extends keyof ContactContent>(key: K, value: ContactContent[K]) => {
+    setDirty(true);
+    setNotice('');
+    setDraft((prev) => ({...prev, [key]: value}));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving || restoring) return;
+    setError('');
+    setNotice('');
+
+    const requiredFields: Array<[keyof ContactContent, string, number]> = [
+      ['eyebrow', 'Eyebrow', 120],
+      ['headline', 'Headline', 200],
+      ['description', 'Description', 600],
+      ['emailLabel', 'Email Label', 80],
+      ['email', 'Contact Email', 160],
+      ['hoursLabel', 'Hours Label', 120],
+      ['phone', 'Phone Number', 40],
+      ['deliveryLabel', 'Delivery Label', 80],
+      ['deliveryLine1', 'Delivery Line 1', 120],
+      ['deliveryLine2', 'Delivery Line 2', 120],
+      ['formHeading', 'Form Heading', 120],
+      ['formSubtitle', 'Form Subtitle', 160],
+      ['submitLabel', 'Submit Button Label', 80],
+    ];
+
+    for (const [key, label, maxLen] of requiredFields) {
+      const value = (draft[key] ?? '').trim();
+      if (!value) {
+        setError(`Please fill in ${label}.`);
+        return;
+      }
+      if (value.length > maxLen) {
+        setError(`${label} must be ${maxLen} characters or fewer.`);
+        return;
+      }
+    }
+
+    const trimmedEmail = draft.email.trim();
+    if (trimmedEmail.length < 5 || !CONTACT_EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Please enter a valid primary contact email address.');
+      return;
+    }
+
+    const trimmedSecondaryEmail = (draft.secondaryEmail ?? '').trim();
+    if (
+      trimmedSecondaryEmail &&
+      (trimmedSecondaryEmail.length < 5 ||
+        trimmedSecondaryEmail.length > 160 ||
+        !CONTACT_EMAIL_REGEX.test(trimmedSecondaryEmail))
+    ) {
+      setError('Please enter a valid Contact Email 2 address, or leave it blank.');
+      return;
+    }
+
+    const trimmedSecondaryPhone = (draft.secondaryPhone ?? '').trim();
+    if (trimmedSecondaryPhone.length > 40) {
+      setError('Phone Number 2 must be 40 characters or fewer.');
+      return;
+    }
+
+    const trimmedTertiaryPhone = (draft.tertiaryPhone ?? '').trim();
+    if (trimmedTertiaryPhone.length > 40) {
+      setError('Phone Number 3 must be 40 characters or fewer.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveContactContent(draft);
+      setDirty(false);
+      setNotice('Contact Us content saved and synced live to the Contact page and footer.');
+    } catch (err) {
+      setError(formatSaveError(err, 'Could not save Contact Us content.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    if (saving || restoring) return;
+    setError('');
+    setNotice('');
+    setRestoring(true);
+    try {
+      await restoreDefaultContactContent();
+      setDirty(false);
+      setConfirmRestore(false);
+      setNotice('Default Contact Us content restored.');
+    } catch (err) {
+      setError(formatSaveError(err, 'Could not restore default Contact Us content.'));
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 md:p-8 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-zinc-200 pb-5 sm:flex-row sm:items-center dark:border-zinc-800">
+        <div>
+          <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
+            Contact Us Editor · {contactContentFromCloud ? 'Synced with Cloud' : 'Using Defaults'}
+          </p>
+          <h2 className="font-display mt-1 text-xl font-bold text-zinc-950 dark:text-zinc-50">
+            Contact Details, Header &amp; Form Copy
+          </h2>
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            Update the Contact Us page copy, direct contact channels, and inquiry form labels.
+            Email, phone, hours, and primary delivery line also sync live to the website footer.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {confirmRestore ? (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 dark:border-amber-800 dark:bg-amber-950/40">
+              <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                Reset Contact Us?
+              </span>
+              <button
+                type="button"
+                disabled={restoring}
+                onClick={() => void handleRestore()}
+                className="rounded bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+              >
+                {restoring ? 'Resetting...' : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmRestore(false)}
+                className="rounded px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/50"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmRestore(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 whitespace-nowrap shrink-0 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Restore Defaults</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {notice && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={(e) => void handleSave(e)} className="space-y-8">
+        {/* Page Header */}
+        <div className="space-y-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Page Header
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label htmlFor="contact-eyebrow" className={LABEL_CLASS}>
+                Eyebrow
+              </label>
+              <input
+                id="contact-eyebrow"
+                type="text"
+                maxLength={120}
+                value={draft.eyebrow}
+                onChange={(e) => updateField('eyebrow', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="contact-headline" className={LABEL_CLASS}>
+                Headline
+              </label>
+              <input
+                id="contact-headline"
+                type="text"
+                maxLength={200}
+                value={draft.headline}
+                onChange={(e) => updateField('headline', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor="contact-description" className={LABEL_CLASS}>
+                Description
+              </label>
+              <textarea
+                id="contact-description"
+                rows={3}
+                maxLength={600}
+                value={draft.description}
+                onChange={(e) => updateField('description', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Direct Contact Details */}
+        <div className="space-y-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Direct Contact Details
+            </h3>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Contact Email, Phone Number, Hours Label, and Delivery Line 1 are also shown in the
+              site footer.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <label htmlFor="contact-email-label" className={LABEL_CLASS}>
+                Email Section Label
+              </label>
+              <input
+                id="contact-email-label"
+                type="text"
+                maxLength={80}
+                value={draft.emailLabel}
+                onChange={(e) => updateField('emailLabel', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="contact-email" className={LABEL_CLASS}>
+                Contact Email 1 (Primary)
+              </label>
+              <input
+                id="contact-email"
+                type="email"
+                maxLength={160}
+                value={draft.email}
+                onChange={(e) => updateField('email', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="contact-email-2" className={LABEL_CLASS}>
+                Contact Email 2 (Optional)
+              </label>
+              <input
+                id="contact-email-2"
+                type="email"
+                maxLength={160}
+                value={draft.secondaryEmail ?? ''}
+                onChange={(e) => updateField('secondaryEmail', e.target.value)}
+                placeholder="support@company.com (leave blank to hide)"
+                className={INPUT_CLASS}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor="contact-hours-label" className={LABEL_CLASS}>
+                Hours Label
+              </label>
+              <input
+                id="contact-hours-label"
+                type="text"
+                maxLength={120}
+                value={draft.hoursLabel}
+                onChange={(e) => updateField('hoursLabel', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:col-span-2 md:grid-cols-3">
+              <div>
+                <label htmlFor="contact-phone" className={LABEL_CLASS}>
+                  Phone Number 1 (Primary)
+                </label>
+                <input
+                  id="contact-phone"
+                  type="tel"
+                  maxLength={40}
+                  value={draft.phone}
+                  onChange={(e) => updateField('phone', e.target.value)}
+                  className={INPUT_CLASS}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="contact-phone-2" className={LABEL_CLASS}>
+                  Phone Number 2 (Optional)
+                </label>
+                <input
+                  id="contact-phone-2"
+                  type="tel"
+                  maxLength={40}
+                  value={draft.secondaryPhone ?? ''}
+                  onChange={(e) => updateField('secondaryPhone', e.target.value)}
+                  placeholder="+91 98765 43210 (leave blank to hide)"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label htmlFor="contact-phone-3" className={LABEL_CLASS}>
+                  Phone Number 3 (Optional)
+                </label>
+                <input
+                  id="contact-phone-3"
+                  type="tel"
+                  maxLength={40}
+                  value={draft.tertiaryPhone ?? ''}
+                  onChange={(e) => updateField('tertiaryPhone', e.target.value)}
+                  placeholder="+91 98765 43211 (leave blank to hide)"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="contact-delivery-label" className={LABEL_CLASS}>
+                Delivery Section Label
+              </label>
+              <input
+                id="contact-delivery-label"
+                type="text"
+                maxLength={80}
+                value={draft.deliveryLabel}
+                onChange={(e) => updateField('deliveryLabel', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="contact-delivery-line1" className={LABEL_CLASS}>
+                Delivery Line 1
+              </label>
+              <input
+                id="contact-delivery-line1"
+                type="text"
+                maxLength={120}
+                value={draft.deliveryLine1}
+                onChange={(e) => updateField('deliveryLine1', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor="contact-delivery-line2" className={LABEL_CLASS}>
+                Delivery Line 2
+              </label>
+              <input
+                id="contact-delivery-line2"
+                type="text"
+                maxLength={120}
+                value={draft.deliveryLine2}
+                onChange={(e) => updateField('deliveryLine2', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Inquiry Form Copy */}
+        <div className="space-y-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Inquiry Form Copy
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label htmlFor="contact-form-heading" className={LABEL_CLASS}>
+                Form Heading
+              </label>
+              <input
+                id="contact-form-heading"
+                type="text"
+                maxLength={120}
+                value={draft.formHeading}
+                onChange={(e) => updateField('formHeading', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="contact-submit-label" className={LABEL_CLASS}>
+                Submit Button Label
+              </label>
+              <input
+                id="contact-submit-label"
+                type="text"
+                maxLength={80}
+                value={draft.submitLabel}
+                onChange={(e) => updateField('submitLabel', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor="contact-form-subtitle" className={LABEL_CLASS}>
+                Form Subtitle
+              </label>
+              <input
+                id="contact-form-subtitle"
+                type="text"
+                maxLength={160}
+                value={draft.formSubtitle}
+                onChange={(e) => updateField('formSubtitle', e.target.value)}
+                className={INPUT_CLASS}
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {dirty ? 'You have unsaved changes.' : 'All changes are synced.'}
+          </p>
+          <button
+            type="submit"
+            disabled={saving || restoring}
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0 dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            <span>{saving ? 'Saving...' : 'Save Contact Us'}</span>
           </button>
         </div>
       </form>

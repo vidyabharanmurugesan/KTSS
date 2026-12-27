@@ -2,7 +2,9 @@ import React, {useEffect, useState} from 'react';
 import {doc, serverTimestamp, setDoc} from 'firebase/firestore';
 import {CheckCircle2, Loader2, Mail, MapPin, Phone, Send} from 'lucide-react';
 import {AnimatePresence, motion} from 'motion/react';
-import {COMPANY_EMAIL, db, handleFirestoreError, OperationType} from '../firebase';
+import {useCatalog} from '../context/CatalogContext';
+import {toTelHref} from '../data/companyData';
+import {db, handleFirestoreError, OperationType} from '../firebase';
 import {ContactSubmission} from '../types';
 
 interface ContactPageProps {
@@ -21,7 +23,7 @@ const TOPIC_OPTIONS = [
   'Developed Product Evaluation',
 ];
 
-const BUDGET_RANGES = ['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+'];
+const BUDGET_RANGES = ['Under ₹5L', '₹5L – ₹15L', '₹15L – ₹40L', '₹40L+'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^[+0-9()\s-]+$/;
 
@@ -32,6 +34,8 @@ function createReferenceCode(prefix: string): string {
 }
 
 export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
+  const {contactContent} = useCatalog();
+  const contactEmail = contactContent.email;
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
@@ -213,7 +217,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
         }
       }
       setErrorMsg(
-        `We could not save your inquiry right now${detail}. Please try again or email ${COMPANY_EMAIL} directly.`,
+        `We could not save your inquiry right now${detail}. Please try again or email ${contactEmail} directly.`,
       );
     } finally {
       setIsSubmitting(false);
@@ -225,7 +229,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
     const body = encodeURIComponent(
       `Reference: ${item.id}\nName: ${item.name}\nCompany: ${item.company}\nEmail: ${item.email}\nContact Number: ${item.phone}\nTopic: ${item.topic}\nBudget: ${item.budget}\n\nProject Details:\n${item.message}`,
     );
-    return `mailto:${COMPANY_EMAIL}?subject=${subject}&body=${body}`;
+    return `mailto:${encodeURIComponent(contactEmail)}?subject=${subject}&body=${body}`;
   };
 
   return (
@@ -235,18 +239,16 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
           {/* Left Column: Direct Channels & Details */}
           <div className="lg:col-span-5">
             <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
-              Contact · KAINO TECH SOFTWARE SOLUTION
+              {contactContent.eyebrow}
             </p>
             <h1
               className="font-display mt-3 font-bold tracking-tight text-zinc-950 dark:text-zinc-50 text-balance"
               style={{fontSize: 'clamp(2.1rem, 3.6vw, 3.2rem)', lineHeight: 1.1}}
             >
-              Start a technical conversation with our team.
+              {contactContent.headline}
             </h1>
             <p className="mt-4 text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Tell us about the system you want to build or request a tailored product
-              walkthrough. Every inquiry is saved directly to the KAINO TECH inbox for our
-              engineering leads.
+              {contactContent.description}
             </p>
 
             <div className="mt-10 space-y-6 border-t border-zinc-200 pt-8 dark:border-zinc-800">
@@ -254,14 +256,22 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-400" />
                 <div>
                   <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                    Direct Engineering &amp; Product Desk
+                    {contactContent.emailLabel}
                   </p>
                   <a
-                    href={`mailto:${COMPANY_EMAIL}`}
+                    href={`mailto:${contactEmail}`}
                     className="mt-0.5 block text-sm text-zinc-600 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
                   >
-                    {COMPANY_EMAIL}
+                    {contactEmail}
                   </a>
+                  {contactContent.secondaryEmail?.trim() && (
+                    <a
+                      href={`mailto:${contactContent.secondaryEmail.trim()}`}
+                      className="mt-0.5 block text-sm text-zinc-600 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+                    >
+                      {contactContent.secondaryEmail.trim()}
+                    </a>
+                  )}
                 </div>
               </div>
 
@@ -269,11 +279,30 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-400" />
                 <div>
                   <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                    Consultation Hours (Mon–Fri, 09:00–18:30)
+                    {contactContent.hoursLabel}
                   </p>
-                  <p className="font-mono-num mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
-                    +1 (800) 555-0148
-                  </p>
+                  <a
+                    href={toTelHref(contactContent.phone)}
+                    className="font-mono-num mt-0.5 block text-sm text-zinc-600 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+                  >
+                    {contactContent.phone}
+                  </a>
+                  {contactContent.secondaryPhone?.trim() && (
+                    <a
+                      href={toTelHref(contactContent.secondaryPhone.trim())}
+                      className="font-mono-num mt-0.5 block text-sm text-zinc-600 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+                    >
+                      {contactContent.secondaryPhone.trim()}
+                    </a>
+                  )}
+                  {contactContent.tertiaryPhone?.trim() && (
+                    <a
+                      href={toTelHref(contactContent.tertiaryPhone.trim())}
+                      className="font-mono-num mt-0.5 block text-sm text-zinc-600 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+                    >
+                      {contactContent.tertiaryPhone.trim()}
+                    </a>
+                  )}
                 </div>
               </div>
 
@@ -281,12 +310,12 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-400" />
                 <div>
                   <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                    Delivery Model
+                    {contactContent.deliveryLabel}
                   </p>
                   <p className="mt-0.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                    Global Software Delivery Studio
+                    {contactContent.deliveryLine1}
                     <br />
-                    Remote Collaboration &amp; Enterprise On-Site
+                    {contactContent.deliveryLine2}
                   </p>
                 </div>
               </div>
@@ -352,7 +381,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                           </p>
                         ) : emailStatus === 'sent' ? (
                           <p className="mt-2 text-xs text-emerald-800/90 dark:text-emerald-300/90">
-                            Our team at <strong>{COMPANY_EMAIL}</strong> has been notified.
+                            Our team at <strong>{contactEmail}</strong> has been notified.
                           </p>
                         ) : null}
                       </div>
@@ -391,10 +420,10 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                   >
                     <div>
                       <h2 className="font-display text-xl font-semibold text-zinc-950 dark:text-zinc-50">
-                        Project &amp; Product Inquiry Form
+                        {contactContent.formHeading}
                       </h2>
                       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        Average response time: under 1 business day.
+                        {contactContent.formSubtitle}
                       </p>
                     </div>
 
@@ -465,7 +494,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+91 **********"
+                        placeholder="+91 98765 43210"
                         className="mt-1.5 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-blue-500 dark:focus:bg-zinc-950"
                       />
                     </div>
@@ -559,7 +588,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({initialTopic}) => {
                     ) : (
                       <>
                         <Send className="h-4 w-4" />
-                        <span>Send Inquiry to KAINO TECH</span>
+                        <span>{contactContent.submitLabel}</span>
                       </>
                     )}
                   </motion.button>

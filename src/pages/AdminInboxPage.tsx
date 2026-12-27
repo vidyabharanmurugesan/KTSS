@@ -33,6 +33,7 @@ import {
   Mail,
   MessageSquare,
   Package,
+  Phone,
   Plus,
   RefreshCw,
   Search,
@@ -41,7 +42,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import {HomeMetricsManager, ProductsManager, ServicesManager} from '../components/CatalogManager';
-import {AboutContentManager, HomeContentManager} from '../components/PageContentManagers';
+import {
+  AboutContentManager,
+  ContactContentManager,
+  HomeContentManager,
+} from '../components/PageContentManagers';
+import {toTelHref} from '../data/companyData';
 import {
   GmailComposeDraft,
   GmailComposeModal,
@@ -89,7 +95,7 @@ interface StoredInquiry {
   createdAt?: Timestamp | null;
 }
 
-type InboxTab = 'inquiries' | 'home' | 'services' | 'products' | 'about' | 'gmail';
+type InboxTab = 'inquiries' | 'home' | 'services' | 'products' | 'about' | 'contact' | 'gmail';
 type StatusFilter = 'all' | RequestStatus;
 
 const STATUS_OPTIONS: RequestStatus[] = ['new', 'reviewed', 'replied', 'archived'];
@@ -665,8 +671,8 @@ export const AdminInboxPage: React.FC = () => {
               Received Inquiries &amp; Catalog
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-              Review Contact submissions, edit the live Home, Services, Products, and About pages,
-              or reply directly from {COMPANY_EMAIL}.
+              Review Contact submissions, edit the live Home, Services, Products, About, and
+              Contact Us pages, or reply directly from {COMPANY_EMAIL}.
             </p>
           </div>
 
@@ -777,6 +783,18 @@ export const AdminInboxPage: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('contact')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === 'contact'
+                  ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50'
+                  : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
+              }`}
+            >
+              <Phone className="h-3.5 w-3.5" />
+              <span>Contact Us</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('gmail')}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === 'gmail'
@@ -856,6 +874,8 @@ export const AdminInboxPage: React.FC = () => {
           <ProductsManager />
         ) : activeTab === 'about' ? (
           <AboutContentManager />
+        ) : activeTab === 'contact' ? (
+          <ContactContentManager />
         ) : activeTab === 'gmail' ? (
           !gmailToken ? (
             <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-14 text-center dark:border-zinc-800 dark:bg-zinc-900">
@@ -1162,9 +1182,12 @@ export const AdminInboxPage: React.FC = () => {
                             <>
                               {' '}
                               · Contact:{' '}
-                              <span className="font-mono-num text-zinc-800 dark:text-zinc-200">
+                              <a
+                                href={toTelHref(item.phone)}
+                                className="font-mono-num text-zinc-800 hover:text-blue-700 hover:underline dark:text-zinc-200 dark:hover:text-blue-400"
+                              >
                                 {item.phone}
-                              </span>
+                              </a>
                             </>
                           ) : null}{' '}
                           · Budget: {item.budget}

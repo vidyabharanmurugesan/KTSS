@@ -1,4 +1,6 @@
 import React from 'react';
+import {useCatalog} from '../context/CatalogContext';
+import {toTelHref} from '../data/companyData';
 import {PageRoute} from '../types';
 import {BrandLogoMark} from './BrandLogo';
 
@@ -7,6 +9,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({onNavigate}) => {
+  const {contactContent} = useCatalog();
   return (
     <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mx-auto max-w-6xl px-6 py-14">
@@ -105,13 +108,40 @@ export const Footer: React.FC<FooterProps> = ({onNavigate}) => {
               Engineering Desk
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Global Software Delivery Studio
+              {contactContent.deliveryLine1}
               <br />
-              Mon–Fri · 09:00–18:30
+              {contactContent.hoursLabel}
             </p>
             <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
-              kainotechsoftware@gmail.com
+              {contactContent.email}
             </p>
+            {contactContent.secondaryEmail?.trim() && (
+              <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+                {contactContent.secondaryEmail.trim()}
+              </p>
+            )}
+            <a
+              href={toTelHref(contactContent.phone)}
+              className="font-mono-num mt-1 block text-xs text-zinc-500 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+            >
+              {contactContent.phone}
+            </a>
+            {contactContent.secondaryPhone?.trim() && (
+              <a
+                href={toTelHref(contactContent.secondaryPhone.trim())}
+                className="font-mono-num mt-0.5 block text-xs text-zinc-500 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+              >
+                {contactContent.secondaryPhone.trim()}
+              </a>
+            )}
+            {contactContent.tertiaryPhone?.trim() && (
+              <a
+                href={toTelHref(contactContent.tertiaryPhone.trim())}
+                className="font-mono-num mt-0.5 block text-xs text-zinc-500 hover:text-blue-700 dark:text-zinc-400 dark:hover:text-blue-400"
+              >
+                {contactContent.tertiaryPhone.trim()}
+              </a>
+            )}
           </div>
         </div>
 

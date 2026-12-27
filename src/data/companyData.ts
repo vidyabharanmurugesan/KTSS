@@ -1,6 +1,7 @@
 import {
   AboutContent,
   CaseStudy,
+  ContactContent,
   HomeContent,
   HomeMetrics,
   ProcessPhase,
@@ -131,6 +132,41 @@ export const DEFAULT_ABOUT_CONTENT: AboutContent = {
     'Speak directly with our engineering leadership to scope timelines, architecture, and delivery milestones.',
   ctaButtonLabel: 'Contact Leadership',
 };
+
+export const DEFAULT_CONTACT_CONTENT: ContactContent = {
+  eyebrow: 'Contact · KAINO TECH SOFTWARE SOLUTION',
+  headline: 'Start a technical conversation with our team.',
+  description:
+    'Tell us about the system you want to build or request a tailored product walkthrough. Every inquiry is saved directly to the KAINO TECH inbox for our engineering leads.',
+  emailLabel: 'Direct Engineering & Product Desk',
+  email: 'kainotechsoftware@gmail.com',
+  secondaryEmail: '',
+  hoursLabel: 'Consultation Hours (Mon–Fri, 09:00–18:30)',
+  phone: '+1 (800) 555-0148',
+  secondaryPhone: '',
+  tertiaryPhone: '',
+  deliveryLabel: 'Delivery Model',
+  deliveryLine1: 'Global Software Delivery Studio',
+  deliveryLine2: 'Remote Collaboration & Enterprise On-Site',
+  formHeading: 'Project & Product Inquiry Form',
+  formSubtitle: 'Average response time: under 1 business day.',
+  submitLabel: 'Send Inquiry to KAINO TECH',
+};
+
+export const SERVICE_CATEGORY_PRESETS = [
+  {id: 'web-mobile', label: 'Web & Mobile', filterLabel: 'Web & Android Mobile'},
+  {id: 'ai-systems', label: 'AI Models & Agents', filterLabel: 'AI Models & AI Agents'},
+] as const;
+
+export function formatServiceCategoryLabel(category: string, verbose = false): string {
+  const preset = SERVICE_CATEGORY_PRESETS.find((item) => item.id === category);
+  if (preset) return verbose ? preset.filterLabel : preset.label;
+  return category.trim() || 'Other';
+}
+
+export function toTelHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
+}
 
 export const SERVICES: ServiceItem[] = [
   {

@@ -186,6 +186,8 @@ function buildAutoReplyEmail(params: {
   kindLabel: string;
   summaryRows: {label: string; value: string}[];
   nextStepText: string;
+  contactLine?: string;
+  hoursLine?: string;
 }): {subject: string; text: string; html: string} {
   // Strip any URL-like fragments from user-entered names to prevent spam reflection.
   const safeName = params.recipientName
@@ -218,8 +220,8 @@ function buildAutoReplyEmail(params: {
     `Warm regards,`,
     `KAINO TECH SOFTWARE SOLUTION`,
     `Global Software Delivery Studio`,
-    `Email: ${params.notifyEmail} | Phone: +1 (800) 555-0148`,
-    `Hours: Mon–Fri, 09:00–18:30`,
+    params.contactLine || `Email: ${params.notifyEmail} | Phone: +1 (800) 555-0148`,
+    `Hours: ${params.hoursLine || 'Mon–Fri, 09:00–18:30'}`,
   ].join('\n');
 
   const htmlRows = params.summaryRows
@@ -270,7 +272,7 @@ function buildAutoReplyEmail(params: {
         <tr>
           <td style="background:#f8fafc;border-top:1px solid #e4e4e7;padding:18px 28px;">
             <p style="margin:0;font-size:12px;font-weight:600;color:#18181b;">KAINO TECH SOFTWARE SOLUTION</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#71717a;">Global Software Delivery Studio · Mon–Fri, 09:00–18:30 · +1 (800) 555-0148</p>
+            <p style="margin:4px 0 0;font-size:11px;color:#71717a;">${escapeHtml(params.hoursLine || 'Mon–Fri, 09:00–18:30')} · ${escapeHtml(params.contactLine || '+1 (800) 555-0148')}</p>
             <p style="margin:8px 0 0;font-size:11px;color:#a1a1aa;">This is an automated confirmation receipt sent because a request was submitted using your email address.</p>
           </td>
         </tr>
@@ -283,7 +285,7 @@ function buildAutoReplyEmail(params: {
 
 const SAFE_EMAIL_REGEX = /^[^\s@<>()\\,;:\r\n]+@[^\s@<>()\\,;:\r\n]+\.[^\s@<>()\\,;:\r\n]+$/;
 const SAFE_REF_REGEX = /^INQ-[A-Z0-9]{4,12}$/;
-const ALLOWED_BUDGETS = new Set(['Under $15k', '$15k – $40k', '$40k – $100k', '$100k+']);
+const ALLOWED_BUDGETS = new Set(['Under ₹5L', '₹5L – ₹15L', '₹15L – ₹40L', '₹40L+']);
 
 function sanitizeSingleLine(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
@@ -376,9 +378,80 @@ const apiKey = process.env.GEMINI_API_KEY?.trim();
 const ai = apiKey
   ? new GoogleGenAI({
       apiKey,
-      httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
+      httpOptions: {
+        headers: {'User-Agent': 'aistudio-build'},
+        timeout: 15_000,
+      },
     })
   : null;
+
+interface LiveContactInfo {
+  emails: string[];
+  phones: string[];
+  hoursLabel: string;
+  deliveryLine1: string;
+}
+
+const DEFAULT_LIVE_CONTACT: LiveContactInfo = {
+  emails: ['kainotechsoftware@gmail.com'],
+  phones: ['+1 (800) 555-0148'],
+  hoursLabel: 'Consultation Hours (Mon–Fri, 09:00–18:30)',
+  deliveryLine1: 'Global Software Delivery Studio',
+};
+
+let cachedContactInfo: {data: LiveContactInfo; expiresAt: number} | null = null;
+const FIREBASE_CONFIG_PATH = path.resolve(import.meta.dirname, 'firebase-applet-config.json');
+
+function readFirestoreDocUrl(): string | null {
+  try {
+    if (!fs.existsSync(FIREBASE_CONFIG_PATH)) return null;
+    const cfg = JSON.parse(fs.readFileSync(FIREBASE_CONFIG_PATH, 'utf8')) as {
+      projectId?: string;
+      firestoreDatabaseId?: string;
+    };
+    if (!cfg.projectId || !cfg.firestoreDatabaseId) return null;
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents/siteContent/contact`;
+  } catch {
+    return null;
+  }
+}
+
+async function getLiveContactInfo(): Promise<LiveContactInfo> {
+  if (cachedContactInfo && Date.now() < cachedContactInfo.expiresAt) {
+    return cachedContactInfo.data;
+  }
+  const url = readFirestoreDocUrl();
+  if (!url) return DEFAULT_LIVE_CONTACT;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2_000);
+  try {
+    const res = await fetch(url, {signal: ctrl.signal});
+    if (!res.ok) {
+      cachedContactInfo = {data: DEFAULT_LIVE_CONTACT, expiresAt: Date.now() + 30_000};
+      return DEFAULT_LIVE_CONTACT;
+    }
+    const json = (await res.json()) as {
+      fields?: Record<string, {stringValue?: string}>;
+    };
+    const f = json.fields ?? {};
+    const str = (key: string) => (typeof f[key]?.stringValue === 'string' ? f[key].stringValue.trim() : '');
+    const emails = [str('email'), str('secondaryEmail')].filter(Boolean);
+    const phones = [str('phone'), str('secondaryPhone'), str('tertiaryPhone')].filter(Boolean);
+    const data: LiveContactInfo = {
+      emails: emails.length > 0 ? emails : DEFAULT_LIVE_CONTACT.emails,
+      phones: phones.length > 0 ? phones : DEFAULT_LIVE_CONTACT.phones,
+      hoursLabel: str('hoursLabel') || DEFAULT_LIVE_CONTACT.hoursLabel,
+      deliveryLine1: str('deliveryLine1') || DEFAULT_LIVE_CONTACT.deliveryLine1,
+    };
+    cachedContactInfo = {data, expiresAt: Date.now() + 60_000};
+    return data;
+  } catch {
+    return cachedContactInfo?.data ?? DEFAULT_LIVE_CONTACT;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 app.post('/api/chat', async (req: Request, res: Response) => {
   const clientIp = req.ip || 'unknown';
@@ -404,19 +477,45 @@ app.post('/api/chat', async (req: Request, res: Response) => {
     return;
   }
 
+  const abortController = new AbortController();
+  const timeoutTimer = setTimeout(() => abortController.abort(), 16_000);
+
   try {
     const input = messages.map((msg) => ({
       type: msg.role === 'user' ? ('user_input' as const) : ('model_output' as const),
       content: [{type: 'text' as const, text: msg.text}],
     }));
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input,
-      system_instruction: SYSTEM_INSTRUCTION,
-      generation_config: {thinking_level: 'low'},
-      store: false,
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      abortController.signal.addEventListener(
+        'abort',
+        () => reject(new Error('CHAT_UPSTREAM_TIMEOUT')),
+        {once: true},
+      );
     });
+
+    const liveContact = await getLiveContactInfo();
+    const dynamicInstruction = `${SYSTEM_INSTRUCTION}
+
+Current live contact details (prefer these if asked for email, phone, or hours):
+- Delivery Studio: ${liveContact.deliveryLine1}
+- Contact Email(s): ${liveContact.emails.join(', ')}
+- Phone Number(s): ${liveContact.phones.join(', ')}
+- Hours: ${liveContact.hoursLabel}
+- Project Budget Tiers (INR): Under ₹5L, ₹5L – ₹15L, ₹15L – ₹40L, ₹40L+`;
+
+    const interaction = await Promise.race([
+      ai.interactions.create(
+        {
+          model: 'gemini-3.5-flash-lite',
+          input,
+          system_instruction: dynamicInstruction,
+          store: false,
+        },
+        {signal: abortController.signal},
+      ),
+      timeoutPromise,
+    ]);
 
     const reply = interaction.output_text?.trim();
     if (!reply) {
@@ -428,6 +527,20 @@ app.post('/api/chat', async (req: Request, res: Response) => {
 
     res.json({reply});
   } catch (err: unknown) {
+    const isTimeout =
+      (err instanceof Error &&
+        (err.message === 'CHAT_UPSTREAM_TIMEOUT' ||
+          err.name === 'AbortError' ||
+          /timed out|timeout/i.test(err.message))) ||
+      (typeof err === 'object' && err !== null && 'name' in err && err.name === 'TimeoutError');
+
+    if (isTimeout) {
+      res.status(504).json({
+        error: 'The assistant took too long to respond. Please try sending your message again.',
+      });
+      return;
+    }
+
     const status =
       typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
         ? err.status
@@ -439,6 +552,8 @@ app.post('/api/chat', async (req: Request, res: Response) => {
           ? 'The chat service credentials could not be verified. Please contact support.'
           : 'Something went wrong reaching our assistant. Please try again shortly.';
     res.status(status >= 400 && status < 600 ? status : 500).json({error: message});
+  } finally {
+    clearTimeout(timeoutTimer);
   }
 });
 
@@ -529,6 +644,9 @@ app.post('/api/notify', async (req: Request, res: Response) => {
       </div>
     `;
 
+    const liveContact = await getLiveContactInfo();
+    const emailDisplay = liveContact.emails.join(', ') || smtp.notifyEmail;
+    const phoneDisplay = liveContact.phones.join(' / ');
     autoReplyEmail = buildAutoReplyEmail({
       notifyEmail: smtp.notifyEmail,
       recipientName: name,
@@ -541,6 +659,8 @@ app.post('/api/notify', async (req: Request, res: Response) => {
       ],
       nextStepText:
         'A solutions lead will review your scope and follow up via email with recommended next steps and discovery call availability.',
+      contactLine: `${emailDisplay}${phoneDisplay ? ` · ${phoneDisplay}` : ''}`,
+      hoursLine: `${liveContact.deliveryLine1} · ${liveContact.hoursLabel}`,
     });
   } else {
     res.status(400).json({sent: false, reason: 'invalid_type'});
@@ -665,6 +785,54 @@ app.post('/api/notify', async (req: Request, res: Response) => {
       hint: 'Could not reach the email server right now. Your request has been saved.',
     });
   }
+});
+
+const FALLBACK_SITE_ORIGIN =
+  'https://ais-pre-n4dmkxu7phbzrqnkujbygj-747806951125.asia-southeast1.run.app';
+
+function getSafeSiteOrigin(req: express.Request): string {
+  const configured = process.env.APP_URL?.trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // Fall through to request host check
+    }
+  }
+  const host = (req.get('host') || '').trim();
+  if (host && /^[a-zA-Z0-9.:-]+$/.test(host)) {
+    const proto = req.protocol === 'https' ? 'https' : 'http';
+    return `${proto}://${host}`;
+  }
+  return FALLBACK_SITE_ORIGIN;
+}
+
+app.get('/sitemap.xml', (req, res) => {
+  const origin = escapeHtml(getSafeSiteOrigin(req));
+  const lastmod = new Date().toISOString().slice(0, 10);
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${origin}/</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`;
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(xml);
+});
+
+app.get('/robots.txt', (req, res) => {
+  const origin = getSafeSiteOrigin(req);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(`User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
 });
 
 async function startServer() {

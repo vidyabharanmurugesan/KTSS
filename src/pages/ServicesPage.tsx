@@ -4,13 +4,14 @@ import {AnimatePresence, motion} from 'motion/react';
 import {ProcessSection} from '../components/ProcessSection';
 import {Reveal} from '../components/Reveal';
 import {useCatalog} from '../context/CatalogContext';
+import {formatServiceCategoryLabel, SERVICE_CATEGORY_PRESETS} from '../data/companyData';
 import {PageRoute} from '../types';
 
 interface ServicesPageProps {
   onNavigate: (page: PageRoute, contextTopic?: string) => void;
 }
 
-type CategoryFilter = 'all' | 'web-mobile' | 'ai-systems';
+type CategoryFilter = string;
 
 const DEFAULT_ESTIMATOR_META: Record<string, {weeks: number; squad: string}> = {
   'web-application': {weeks: 6, squad: '3 Full-Stack Eng'},
@@ -53,16 +54,38 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
     return estimatorModules[0] ? [estimatorModules[0].id] : [];
   }, [estimatorModules, selectedModules]);
 
-  const filterOptions: {id: CategoryFilter; label: string}[] = [
-    {id: 'all', label: `All Services (${services.length})`},
-    {id: 'web-mobile', label: 'Web & Android Mobile'},
-    {id: 'ai-systems', label: 'AI Models & AI Agents'},
-  ];
+  const filterOptions = useMemo<{id: CategoryFilter; label: string}[]>(() => {
+    const base: {id: CategoryFilter; label: string}[] = [
+      {id: 'all', label: `All Services (${services.length})`},
+      ...SERVICE_CATEGORY_PRESETS.map((preset) => ({
+        id: preset.id,
+        label: preset.filterLabel,
+      })),
+    ];
+    const seen = new Set(base.map((item) => item.id.toLowerCase()));
+    for (const service of services) {
+      const cat = service.category.trim();
+      if (!cat) continue;
+      const key = cat.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        base.push({id: cat, label: formatServiceCategoryLabel(cat, true)});
+      }
+    }
+    return base;
+  }, [services]);
+
+  const effectiveFilter = useMemo(() => {
+    if (filter === 'all') return 'all';
+    const match = filterOptions.some((opt) => opt.id.toLowerCase() === filter.toLowerCase());
+    return match ? filter : 'all';
+  }, [filter, filterOptions]);
 
   const filteredServices = useMemo(() => {
-    if (filter === 'all') return services;
-    return services.filter((s) => s.category === filter);
-  }, [filter, services]);
+    if (effectiveFilter === 'all') return services;
+    const normalizedFilter = effectiveFilter.toLowerCase();
+    return services.filter((s) => s.category.trim().toLowerCase() === normalizedFilter);
+  }, [effectiveFilter, services]);
 
   const toggleModule = (id: string) => {
     setSelectedModules((prev) => {
@@ -135,7 +158,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
             aria-label="Filter services by practice"
           >
             {filterOptions.map((opt) => {
-              const active = filter === opt.id;
+              const active = effectiveFilter === opt.id;
               return (
                 <button
                   key={opt.id}
@@ -257,10 +280,10 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({onNavigate}) => {
                             type="button"
                             whileTap={{scale: 0.97}}
                             onClick={() => onNavigate('contact', service.title)}
-                            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 whitespace-nowrap shrink-0 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                            className="mt-5 inline-flex max-w-full items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-left text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                           >
-                            <span>Request Scope for {service.title}</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
+                            <span className="min-w-0 truncate">Request Scope for {service.title}</span>
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                           </motion.button>
                         </div>
                       </div>

@@ -277,14 +277,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({onNavigate}) => {
                     <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       Team Scale
                     </span>
-                    <div className="mt-2 grid grid-cols-3 gap-2">
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {TEAM_SCALES.map((scale) => (
                         <motion.button
                           key={scale}
                           type="button"
                           whileTap={{scale: 0.96}}
                           onClick={() => setTeamScale(scale)}
-                          className={`rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                          className={`rounded-lg border px-2.5 py-2 text-center text-xs font-medium leading-tight transition-colors ${
                             teamScale === scale
                               ? 'border-blue-700 bg-blue-700 text-white dark:border-blue-500 dark:bg-blue-600'
                               : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
